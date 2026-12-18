@@ -6,6 +6,8 @@ This repository provides implementation guides for Retrieval-Augmented Generatio
 
 Represents documents and queries as vector embeddings, then retrieves semantically similar document chunks to inform the model's response. Useful for searching unstructured text when relevant content uses different wording from the query.
 
+Try the [simple Python example](vector-rag/README.md) to embed a document, retrieve relevant chunks, and generate an answer with source references.
+
 ## Context RAG
 
 Enriches document chunks with surrounding or document-level context before retrieval. This helps preserve meaning that may be lost when documents are split into smaller chunks, improving the relevance of retrieved information.

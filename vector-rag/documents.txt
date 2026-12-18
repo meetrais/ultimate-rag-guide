@@ -1,0 +1,9 @@
+Vector RAG retrieves information using vector embeddings. An embedding represents the meaning of text as a list of numbers. Texts with similar meanings have similar vectors, even when they use different words. This makes vector retrieval useful for finding relevant passages in unstructured documents.
+
+Before indexing, split a document into smaller chunks. Chunking helps the retriever find focused passages and keeps the context sent to the language model manageable. Overlapping adjacent chunks can preserve information near chunk boundaries. Keep source identifiers with each chunk so answers can reference their evidence.
+
+During indexing, an embedding model converts every document chunk into a vector. Store the vectors together with their original text and source identifiers. A small example can keep everything in memory. Larger applications typically use a vector database or a similarity index to search efficiently and persist the indexed documents.
+
+At query time, embed the user's question with the same embedding model used for the documents. Compare the question vector with each chunk vector using cosine similarity. Cosine similarity measures the angle between vectors; higher scores indicate more similar directions. Retrieve the top matching chunks as context.
+
+During generation, send the question and retrieved context to a language model. Ask the model to answer using that context and cite the source identifiers. If the context does not contain the answer, the model should say it does not know. Retrieval can improve grounding, but it does not guarantee that an answer or its citations are correct.
