@@ -1,0 +1,32 @@
+{
+  "account_recovery": {
+    "label": "account recovery",
+    "aliases": ["recover an account", "recover my account"],
+    "is_a": [],
+    "requires": ["identity_verification"]
+  },
+  "mfa_reset": {
+    "label": "MFA reset",
+    "aliases": ["reset MFA", "resetting MFA", "2FA reset", "reset 2FA", "resetting 2FA", "lost authenticator"],
+    "is_a": ["account_recovery"],
+    "requires": []
+  },
+  "password_reset": {
+    "label": "password reset",
+    "aliases": ["reset password", "reset my password", "resetting a password", "forgot password"],
+    "is_a": ["account_recovery"],
+    "requires": []
+  },
+  "identity_verification": {
+    "label": "identity verification",
+    "aliases": ["identity checks", "verify identity", "verify my identity"],
+    "is_a": [],
+    "requires": []
+  },
+  "billing": {
+    "label": "billing",
+    "aliases": ["invoice", "payment"],
+    "is_a": [],
+    "requires": []
+  }
+}

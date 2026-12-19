@@ -1,0 +1,27 @@
+[
+  {
+    "id": "mfa-procedure",
+    "concepts": ["mfa_reset"],
+    "text": "In this fictional help desk, replacing a lost authenticator is an account-recovery operation. Follow the account-recovery policy and identity-verification checklist before removing the old factor. After approval, enroll the replacement factor and confirm that it works."
+  },
+  {
+    "id": "identity-checklist",
+    "concepts": ["identity_verification"],
+    "text": "The identity-verification checklist requires both a match to the employee's directory record and confirmation through a previously registered recovery channel. A newly supplied email address or phone number is not a registered recovery channel. If either check fails or the registered channel is unavailable, escalate to the security team instead of proceeding."
+  },
+  {
+    "id": "recovery-policy",
+    "concepts": ["account_recovery"],
+    "text": "All account-recovery operations require successful identity verification before any credentials or authentication factors are changed. Record the request and the verification outcome in the support ticket."
+  },
+  {
+    "id": "password-procedure",
+    "concepts": ["password_reset"],
+    "text": "For a forgotten password, follow the account-recovery policy and identity-verification checklist, then send a time-limited reset link through the registered recovery channel. A password reset does not replace an authenticator."
+  },
+  {
+    "id": "billing-policy",
+    "concepts": ["billing"],
+    "text": "Billing requests are handled by the finance team. Include the invoice number when asking about a payment or an incorrect charge."
+  }
+]
