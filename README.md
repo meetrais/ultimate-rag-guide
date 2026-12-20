@@ -36,7 +36,7 @@ Try the [simple Python example](vector-rag/README.md) to embed a document, retri
 
 Uses a formal model of domain concepts, relationships, and rules to guide retrieval. Useful when consistent terminology and domain-specific constraints are important for finding and interpreting information.
 
-Try the [simple Python example](ontology-rag/README.md) to map question terminology to concepts, retrieve passages using inherited requirements, and generate an answer with source references.
+Try the [Python example](ontology-rag/README.md) using fictional Whole Foods inventory to model RDF facts, validate them with SHACL, infer classifications with RDFS/OWL, and retrieve inventory or expiring stock with SPARQL. Optional answer generation adds source references.
 
 ## Graph RAG
 

@@ -1,0 +1,75 @@
+@prefix ex: <https://example.org/inventory#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Fictional Whole Foods demo snapshot as of 2026-12-20T00:00:00Z.
+# Reserved and held units are disjoint subsets of physically on-hand quantity.
+# These are sample records, not actual Whole Foods inventory or supplier terms.
+
+ex:GreekYogurt a ex:DairyProduct ;
+    rdfs:label "organic Greek yogurt" ;
+    skos:altLabel "Greek yogurt", "Greek yoghurt" ;
+    ex:sku "WFM-DEMO-YOG-001" ; ex:unit "cups" ;
+    ex:requiresRefrigeration true ;
+    ex:belongsTo ex:RefrigeratedDairy ;
+    ex:suppliedBy ex:MeadowbrookCreamery .
+
+ex:WholeMilk a ex:DairyProduct ;
+    rdfs:label "organic whole milk" ;
+    skos:altLabel "organic milk", "whole milk" ;
+    ex:sku "WFM-DEMO-MLK-001" ; ex:unit "cartons" ;
+    ex:requiresRefrigeration true ;
+    ex:belongsTo ex:RefrigeratedDairy ;
+    ex:suppliedBy ex:MeadowbrookCreamery .
+
+ex:Chickpeas a ex:Product ;
+    rdfs:label "canned chickpeas" ;
+    skos:altLabel "canned garbanzo beans" ;
+    ex:sku "WFM-DEMO-CHK-001" ; ex:unit "cans" ;
+    ex:requiresRefrigeration false ;
+    ex:belongsTo ex:CannedGoods ;
+    ex:suppliedBy ex:HarvestPantry .
+
+ex:RefrigeratedDairy a ex:Category ;
+    rdfs:label "Refrigerated dairy" ; skos:altLabel "dairy products" .
+ex:CannedGoods a ex:Category ;
+    rdfs:label "Canned goods" .
+
+ex:MeadowbrookCreamery a ex:Supplier ;
+    rdfs:label "Meadowbrook Creamery" ; skos:altLabel "Meadowbrook" .
+ex:HarvestPantry a ex:Supplier ;
+    rdfs:label "Harvest Pantry" .
+
+ex:DairyCaseA a ex:Location ;
+    rdfs:label "Dairy Case A" ; skos:altLabel "front dairy case" .
+ex:Cooler1 a ex:Location ;
+    rdfs:label "Walk-in Cooler B" ; skos:altLabel "backroom cooler", "Cooler1" .
+ex:DryAisle4 a ex:Location ;
+    rdfs:label "Dry Grocery Aisle 4" ; skos:altLabel "dry grocery aisle" .
+
+# Batch101 occupies two inventory positions. Expiry is repeated on each position.
+ex:Batch101Display a ex:Stock ;
+    rdfs:label "Yogurt display stock" ;
+    ex:batchCode "Batch101" ;
+    ex:isStockOf ex:GreekYogurt ; ex:storedAt ex:DairyCaseA ;
+    ex:quantity 14 ; ex:reserved 5 ; ex:onHold 3 ;
+    ex:expiresAt "2026-12-21T00:00:00Z"^^xsd:dateTime .
+ex:Batch101Backroom a ex:Stock ;
+    rdfs:label "Yogurt backroom stock" ;
+    ex:batchCode "Batch101" ;
+    ex:isStockOf ex:GreekYogurt ; ex:storedAt ex:Cooler1 ;
+    ex:quantity 10 ; ex:reserved 3 ; ex:onHold 3 ;
+    ex:expiresAt "2026-12-21T00:00:00Z"^^xsd:dateTime .
+ex:Batch102Display a ex:Stock ;
+    rdfs:label "Milk display stock" ;
+    ex:batchCode "Batch102" ;
+    ex:isStockOf ex:WholeMilk ; ex:storedAt ex:DairyCaseA ;
+    ex:quantity 36 ; ex:reserved 4 ; ex:onHold 2 ;
+    ex:expiresAt "2026-12-23T00:00:00Z"^^xsd:dateTime .
+ex:Batch201Shelf a ex:Stock ;
+    rdfs:label "Chickpea shelf stock" ;
+    ex:batchCode "Batch201" ;
+    ex:isStockOf ex:Chickpeas ; ex:storedAt ex:DryAisle4 ;
+    ex:quantity 80 ; ex:reserved 5 ; ex:onHold 0 ;
+    ex:expiresAt "2027-03-01T00:00:00Z"^^xsd:dateTime .

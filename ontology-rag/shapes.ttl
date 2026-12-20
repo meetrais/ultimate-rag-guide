@@ -1,0 +1,53 @@
+@prefix ex: <https://example.org/inventory#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Validate asserted records before OWL domain/range inference can supply types.
+# The sample deliberately requires one category and one supplier per product.
+ex:ProductShape a sh:NodeShape ;
+    sh:targetClass ex:Product ;
+    sh:targetSubjectsOf ex:belongsTo, ex:suppliedBy, ex:sku ;
+    sh:class ex:Product ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ex:sku ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ex:unit ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ex:requiresRefrigeration ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path ex:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Category ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ex:suppliedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Supplier ; sh:nodeKind sh:IRI ] .
+
+ex:StockShape a sh:NodeShape ;
+    sh:targetClass ex:Stock ;
+    sh:targetSubjectsOf ex:isStockOf, ex:storedAt, ex:quantity ;
+    sh:class ex:Stock ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ex:isStockOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Product ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ex:storedAt ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Location ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ex:batchCode ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ex:quantity ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ex:reserved ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ex:onHold ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
+    sh:property [ sh:path ex:expiresAt ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ; sh:pattern "(Z|[+]00:00)$" ] ;
+    sh:sparql [
+        sh:message "Reserved plus held units must not exceed physically on-hand quantity." ;
+        sh:select """
+            PREFIX ex: <https://example.org/inventory#>
+            SELECT $this WHERE {
+                $this ex:quantity ?quantity ; ex:reserved ?reserved ; ex:onHold ?held .
+                FILTER (?reserved + ?held > ?quantity)
+            }
+        """
+    ] .
+
+ex:CategoryShape a sh:NodeShape ;
+    sh:targetClass ex:Category ; sh:targetObjectsOf ex:belongsTo ;
+    sh:class ex:Category ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+ex:SupplierShape a sh:NodeShape ;
+    sh:targetClass ex:Supplier ; sh:targetObjectsOf ex:suppliedBy ;
+    sh:class ex:Supplier ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
+ex:LocationShape a sh:NodeShape ;
+    sh:targetClass ex:Location ; sh:targetObjectsOf ex:storedAt ;
+    sh:class ex:Location ; sh:nodeKind sh:IRI ;
+    sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .

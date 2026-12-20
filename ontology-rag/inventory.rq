@@ -1,0 +1,36 @@
+PREFIX ex: <https://example.org/inventory#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
+# Parameters are RDF terms passed with RDFLib initBindings, never string interpolation.
+SELECT DISTINCT ?stock ?batch ?product ?productLabel ?sku ?unit
+       ?categoryLabel ?supplierLabel ?locationLabel
+       ?quantity ?reserved ?held ?available ?expiresAt ?refrigerated
+WHERE {
+    ?stock a ex:Stock ;
+           ex:isStockOf ?product ;
+           ex:storedAt ?location ;
+           ex:batchCode ?batch ;
+           ex:quantity ?quantity ;
+           ex:reserved ?reserved ;
+           ex:onHold ?held ;
+           ex:expiresAt ?expiresAt .
+    ?product a ex:Product ;
+             rdfs:label ?productLabel ;
+             ex:sku ?sku ; ex:unit ?unit ;
+             ex:belongsTo ?category ;
+             ex:suppliedBy ?supplier .
+    ?category rdfs:label ?categoryLabel .
+    ?supplier rdfs:label ?supplierLabel .
+    ?location rdfs:label ?locationLabel .
+
+    BIND (?quantity - ?reserved - ?held AS ?available)
+    BIND (EXISTS { ?product a ex:RefrigeratedProduct } AS ?refrigerated)
+
+    FILTER (!BOUND(?productFilter) || ?product = ?productFilter)
+    FILTER (!BOUND(?categoryFilter) || ?category = ?categoryFilter)
+    FILTER (!BOUND(?supplierFilter) || ?supplier = ?supplierFilter)
+    FILTER (!BOUND(?locationFilter) || ?location = ?locationFilter)
+    FILTER (!?refrigeratedOnly || ?refrigerated)
+    FILTER (!BOUND(?expiryStart) || (?expiresAt >= ?expiryStart && ?expiresAt <= ?expiryEnd))
+}
+ORDER BY ?productLabel ?expiresAt ?stock

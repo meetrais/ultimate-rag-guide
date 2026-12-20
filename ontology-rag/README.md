@@ -1,162 +1,276 @@
-# Ontology RAG
+# Ontology RAG with RDF, OWL, SHACL, and SPARQL
 
-A small Python example that uses domain concepts and their relationships to
-retrieve evidence before asking OpenAI to generate an answer. It uses a fictional
-help desk policy to show how a specific operation inherits a general requirement.
+A Python example that models fictional Whole Foods inventory as RDF, validates
+it with SHACL, infers knowledge with RDFS/OWL, and retrieves evidence with SPARQL.
+OpenAI can then summarize the retrieved facts with source references.
 
-Retrieval runs locally with Python's standard library. Only answer generation
-calls OpenAI; no embedding model or vector database is required.
+All SKUs, suppliers, quantities, locations, and expiry timestamps are invented
+teaching data. The snapshot date is **2026-12-20**. Retrieval, validation, and
+reasoning run locally. Generation is optional and requires an OpenAI API key.
 
 ## What is an ontology?
 
-An **ontology** is an explicit model of the concepts in a domain and how they
-relate to one another. It gives a system a shared vocabulary and a structure for
-interpreting information. An ontology can describe:
+An **ontology** defines the types of things in a domain, the properties that
+connect them, and logical statements about them. Individual records instantiate
+that vocabulary: Greek yogurt is a product, Meadowbrook Creamery is a supplier,
+and a stock position connects a particular product and batch to a location.
 
-- **Concepts:** Things or activities in the domain, such as account recovery,
-  MFA reset, and identity verification.
-- **Labels and aliases:** Different names for the same concept, such as "MFA
-  reset" and "resetting 2FA".
-- **Relationships:** Connections with defined meanings, such as an MFA reset
-  `is_a` kind of account recovery, and account recovery `requires` identity
-  verification.
-- **Rules or constraints:** Domain statements that support reasoning or
-  validation. This example uses a traversal rule that carries a parent
-  concept's requirements to its subtypes.
+The core model keeps these four relationships:
 
-For example, this small ontology expresses a help desk policy:
-
-```text
-MFA reset --is_a--> Account recovery --requires--> Identity verification
+```mermaid
+flowchart LR
+    Product -->|belongs to| Category
+    Product -->|supplied by| Supplier
+    Stock -->|is stock of| Product
+    Stock -->|stored at| Location
 ```
 
-The ontology describes the meaning and connections between these concepts.
-The documents provide the actual policy text and procedures used as evidence
-for an answer.
+| Relationship | RDF property |
+| --- | --- |
+| Product belongs to Category | `ex:belongsTo` |
+| Product supplied by Supplier | `ex:suppliedBy` |
+| Stock is stock of Product | `ex:isStockOf` |
+| Stock stored at Location | `ex:storedAt` |
+
+**Product** identifies the catalog item. **Stock** is an inventory position for
+one product and batch at one location, with on-hand, reserved, and held
+quantities. Batch101 has two positions: yogurt on display and yogurt in the
+backroom. The batch code and expiry are repeated on these positions.
+
+The namespace `ex:` is `https://example.org/inventory#`. These identifiers
+name local graph resources; the program does not fetch those URLs.
+
+## What each technology does
+
+| Technology | Purpose | Implemented inventory example |
+| --- | --- | --- |
+| [RDF](https://www.w3.org/RDF/) | Represent facts as subject-predicate-object triples | `ex:Batch101Backroom ex:storedAt ex:Cooler1` |
+| [RDFS](https://www.w3.org/TR/rdf-primer/) | Define class hierarchies and property domains/ranges | `DairyProduct rdfs:subClassOf Product` |
+| [OWL](https://www.w3.org/OWL/) | Define logical classifications and infer knowledge | A product with `requiresRefrigeration true` is inferred to be a `RefrigeratedProduct` |
+| [SHACL](https://www.w3.org/TR/shacl/) | Check graph data against explicit constraints | Every stock position has one location and nonnegative quantities |
+| [SPARQL](https://www.w3.org/TR/sparql11-query/) | Query and join graph facts | Find stock positions whose expiry timestamps fall within a three-day window |
+
+RDF is serialized as Turtle (`.ttl`). RDFLib loads and queries the graph,
+[OWL-RL](https://pypi.org/project/owlrl/) materializes RDFS/OWL 2 RL inferences,
+and [pySHACL](https://github.com/RDFLib/pySHACL) validates the data.
+
+OWL reasoning uses the [OWL 2 RL profile](https://www.w3.org/TR/owl2-profiles/#OWL_2_RL).
+The example does not run a complete OWL DL reasoner or prove arbitrary ontology
+consistency.
 
 ## How does Ontology RAG work?
 
-**Retrieval-augmented generation (RAG)** retrieves relevant information and
-supplies it to a language model as context for answering a question.
-**Ontology RAG** uses an ontology to guide that retrieval, so the system can
-find evidence through explicit domain relationships as well as the words in
-the question.
+**Retrieval-augmented generation (RAG)** supplies retrieved evidence to a language
+model before it answers. In this example, the ontology gives the evidence a
+shared structure, and inferred classes make additional facts available to queries.
 
-The workflow has two parts:
+The implementation runs these stages:
 
-1. **Prepare the knowledge:** Define the domain concepts and relationships,
-   then associate document passages with those concepts. In this example,
-   both the ontology and passage tags are written manually in JSON.
-2. **Answer a question:** Map the question to concepts, follow relevant
-   relationships to expand the search, retrieve supporting passages, and ask
-   the language model to answer using those passages with source references.
+1. **Load:** Read the ontology, inventory, and SHACL shapes from local Turtle
+   files.
+2. **Validate:** Check asserted inventory against the shapes. Invalid input
+   stops processing with a SHACL report before reasoning, retrieval, or generation.
+3. **Infer:** Combine inventory and ontology, then materialize RDFS/OWL 2 RL
+   entailments in memory.
+4. **Retrieve:** Execute the fixed SPARQL query with typed parameter bindings for
+   product, category, supplier, location, refrigeration, and optional expiry bounds.
+5. **Prepare evidence:** Render each selected stock position with a source ID.
+   SPARQL calculates available quantity; Python totals selected positions per
+   product, keeping units separate.
+6. **Generate, optionally:** Send only the question and selected evidence to
+   OpenAI and ask for an answer citing those source IDs.
 
-For "What checks are needed before resetting 2FA?", the system recognizes
-MFA reset, follows its account recovery parent, and discovers the identity
-verification requirement. It can therefore retrieve an identity checklist even
-when that checklist never mentions 2FA.
+The query flags control retrieval. The program generates a question describing
+those flags; it does not translate arbitrary natural-language questions into
+SPARQL.
 
-Ontology RAG can complement keyword or vector retrieval; an ontology does not
-require a particular search engine or database. Its usefulness depends on the
-coverage and accuracy of the ontology, the document-to-concept mappings, and
-the relationships followed during retrieval.
+## Setup and run
 
-## Setup
-
-Requires Python 3.10+. For answer generation, use an OpenAI API key whose project
-has access to `gpt-4.1-mini`, or edit `model` at the start of `main()`.
-Run these commands from the repository root:
+Requires Python 3.10+. From the repository root, create an environment if needed:
 
 ```sh
 python -m venv .venv
 ```
 
-Activate the environment in PowerShell:
+Activate it in PowerShell:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:OPENAI_API_KEY = "your-api-key"
 ```
 
 Or on macOS/Linux:
 
 ```sh
 source .venv/bin/activate
-export OPENAI_API_KEY="your-api-key"
 ```
 
-Install the dependency and run:
+Install the dependencies and retrieve yogurt inventory:
 
 ```sh
 python -m pip install -r ontology-rag/requirements.txt
-python ontology-rag/example.py
+python ontology-rag/example.py --product "Greek yogurt"
 ```
 
-To inspect retrieval without an API key, set `generate_answer = False` in
-`main()`. The SDK dependency must still be installed. With generation enabled,
-the question and retrieved passages are sent to OpenAI and API usage is billed
-to your account.
+No API key is needed for these commands. With no filters, the script selects all
+four stock positions. It prints validation/reasoning status, the query scope,
+retrieved evidence, and calculated totals.
 
-## How this example works
+## Example: product, supplier, category, and location
 
-1. **Match:** Map labels and aliases in the question to canonical concept IDs.
-   For example, "resetting 2FA" maps to `mfa_reset`.
-2. **Expand:** Follow `is_a` links to parent concepts and `requires` links to
-   requirements. Here, `mfa_reset is_a account_recovery` and
-   `account_recovery requires identity_verification`, so the query expands to
-   account recovery and identity verification.
-3. **Retrieve:** Compare the expanded concepts with each passage's concept tags.
-   Give each direct concept match 3 points and each additional expanded match
-   1 point, then return the top three passages with nonzero scores.
-4. **Generate:** Send the retrieved passages to the Responses API and request an
-   answer with references such as `[identity-checklist]`.
+The yogurt query follows `isStockOf` to the product, `belongsTo` to its
+category, `suppliedBy` to its supplier, and `storedAt` to each location.
 
-For the default question, "What checks are needed before resetting 2FA?", the
-retrieved sources are:
+| Stock position | Batch | Location | On hand | Reserved | Held | Available |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| `Batch101Display` | Batch101 | Dairy Case A | 14 | 5 | 3 | 6 cups |
+| `Batch101Backroom` | Batch101 | Walk-in Cooler B | 10 | 3 | 3 | 4 cups |
 
-| Source | Why retrieved | Score |
-| --- | --- | --- |
-| `mfa-procedure` | Direct `mfa_reset` match | 3 |
-| `identity-checklist` | Requirement inherited from account recovery | 1 |
-| `recovery-policy` | Parent `account_recovery` concept | 1 |
+Both positions refer to organic Greek yogurt in Refrigerated dairy, supplied by
+Meadowbrook Creamery. They contribute **10 available cups** in total.
 
-The identity checklist does not mention 2FA. The ontology connects it to the
-question. The password and billing passages are excluded: expansion follows
-parents and requirements, without visiting siblings or unrelated concepts.
+Available quantity is `on hand - reserved - on hold`, evaluated in SPARQL.
+Reserved and held quantities are disjoint subsets of on-hand quantity.
 
-The script prints matched concepts, expansion, passages, scores, and the generated
-answer. Scores are a retrieval heuristic, not confidence estimates. If no concept
-or passage matches, it stops before calling OpenAI.
+Evidence citations such as `[Batch101Display]` identify graph stock resources.
+The derived `[total-GreekYogurt]` passage contains the Python-calculated total
+and references the contributing positions.
 
-## Try your own domain
+Filters combine as an intersection. To retrieve only yogurt on the sales floor:
 
-Edit `question`, `top_k`, `model`, and `generate_answer` at the start of `main()`.
-For example, try `question = "What happens if I forgot password?"` to retrieve the
-password procedure and its inherited recovery requirements.
+```sh
+python ontology-rag/example.py --product "Greek yogurt" --location "front dairy case"
+```
 
-- `ontology.json` defines canonical concept IDs, labels, aliases, parent concepts
-  (`is_a`), and requirements (`requires`). Every relationship target must be an
-  existing concept ID.
-- `documents.json` contains small, manually prepared passages with unique source
-  IDs and concept tags. Use existing concept IDs for the tags. Keep general
-  requirements in separate passages so ontology expansion can retrieve them.
+This returns only `Batch101Display` and totals **6 cups**. Sharing a supplier,
+category, or location does not bring milk into a yogurt query.
 
-This is a lightweight JSON ontology with two explicit traversal rules, rather
-than a full OWL reasoner. It follows requirements recursively and visits each
-concept once. It does not infer descendants, detect inconsistent domain rules,
-or perform logical consistency checking. Phrase matching recognizes only the
-supplied labels and aliases, so add aliases for new wording. Document tagging is
-manual, and a small `top_k` can omit relevant requirements. Generated answers and
-citations still need review. The fictional policy is sample data.
+Other lookups:
+
+```sh
+python ontology-rag/example.py --supplier "Meadowbrook"
+python ontology-rag/example.py --category "dairy products"
+python ontology-rag/example.py --location "backroom cooler"
+python ontology-rag/example.py --product "WFM-DEMO-CHK-001"
+```
+
+Names match exact labels, aliases, SKUs, or local RDF IDs, ignoring case. Unknown
+or ambiguous names produce an error. Values are passed through RDFLib's
+`initBindings`; user input is not interpolated into SPARQL text.
+
+## Example: inferred refrigerated products expiring within three days
+
+```sh
+python ontology-rag/example.py --mode expiring --refrigerated --as-of 2026-12-20 --days 3
+```
+
+The asserted data types yogurt and milk as `DairyProduct`. RDFS/OWL reasoning
+adds their `Product` membership and uses the OWL equivalent-class definition
+to infer `RefrigeratedProduct` from `Product` membership plus
+`requiresRefrigeration true`. These inferred classifications are queried by
+`--refrigerated`; they are not prewritten product types in the inventory file.
+
+Python calculates two UTC timestamp bounds and binds them to the SPARQL query.
+The query filters with:
+
+```sparql
+FILTER (?expiresAt >= ?expiryStart && ?expiresAt <= ?expiryEnd)
+```
+
+For the command above, the interval is **2026-12-20T00:00:00Z through
+2026-12-23T00:00:00Z, inclusive**. This is exactly 72 hours; it does not include
+the rest of December 23. Already-expired timestamps fall outside the interval.
+`--days 0` selects only expiry timestamps exactly at the starting midnight.
+
+The result contains three positions from two batch codes:
+
+| Batch | Selected positions | Expiry timestamp | Available |
+| --- | --- | --- | --- |
+| Batch101 | Yogurt display and backroom | 2026-12-21T00:00:00Z | 10 cups |
+| Batch102 | Milk display | 2026-12-23T00:00:00Z | 30 cartons |
+
+Chickpeas are outside the window and are not classified as refrigerated in the
+loaded graph. The CLI defaults to the fixed snapshot date, not today's date,
+so this example remains reproducible. Pass another `--as-of YYYY-MM-DD` to
+change the window. In `inventory` mode there is no expiry filter.
+
+Date arithmetic stays in Python and timestamp comparisons stay in SPARQL. OWL
+describes classifications. Replenishment decisions and authorized order actions
+belong in application rules using current data; this example only reads inventory.
+
+## What SHACL checks
+
+The shapes require:
+
+- A product's SKU, unit, refrigeration flag, one category, and one supplier.
+- Each stock position's product, location, batch code, and expiry timestamp.
+- Integer on-hand, reserved, and held quantities, each at least zero.
+- Reserved plus held quantities no greater than on-hand quantity.
+- Correct relationship target classes and one string label per referenced entity.
+- Expiry values typed as `xsd:dateTime` with UTC timezone (`Z` or `+00:00`).
+
+Validation runs before materializing OWL domain/range inferences, with
+`inference="none"` and the ontology supplied to pySHACL. Subclass declarations
+let dairy products satisfy product constraints. A missing type or wrong
+relationship target is reported before domain/range inference can add a type.
+
+RDFS/OWL support inference under open-world semantics. SHACL checks required
+fields and constraints against the loaded graph. For example, an OWL property
+domain does not itself reject an inventory position missing its location.
+
+The single supplier/category cardinalities are demo constraints. Stock expiry
+is repeated per position; this example does not validate cross-position batch
+consistency or integrate live sales, deliveries, or reservations.
+
+## Generate a cited answer
+
+Generation uses OpenAI's Responses API and defaults to `gpt-4.1-mini`.
+Set a key with access to that model, or select another with `--model`.
+
+PowerShell:
+
+```powershell
+$env:OPENAI_API_KEY = "your-api-key"
+```
+
+macOS/Linux:
+
+```sh
+export OPENAI_API_KEY="your-api-key"
+```
+
+Then add `--generate` to a retrieval command:
+
+```sh
+python ontology-rag/example.py --product "Greek yogurt" --generate
+```
+
+Only the generated question and selected evidence are sent to OpenAI; API usage
+is billed to your account. Invalid data or empty query results skip generation.
+Answers and citations still need review. Totals describe only selected positions.
+
+## Files and customization
+
+| File | What to edit |
+| --- | --- |
+| `ontology.ttl` | Classes, core relationships, datatype properties, and OWL classification |
+| `inventory.ttl` | Product/category/supplier/location entities, stock positions, quantities, and expiry |
+| `shapes.ttl` | Required fields, types, cardinalities, and quantity constraints |
+| `inventory.rq` | SPARQL joins, filters, ordering, and available-quantity calculation |
+| `example.py` | Loading, validation, reasoning, parameter bindings, totals, and optional generation |
+| `test_example.py` | Local checks and mocked generation |
+
+The Turtle files replace the previous JSON ontology and text passages. Evidence
+is rendered directly from SPARQL results, so quantity calculations and retrieved
+facts use the same RDF data.
 
 ## Verify locally
 
-These tests exercise concept matching, inheritance, retrieval, and generation
-with a mocked API client; they do not make API calls:
+With the environment activated:
 
 ```sh
 python -m unittest discover -s ontology-rag -p "test_*.py"
 ```
 
-References: [OpenAI Responses API quickstart](https://developers.openai.com/api/docs/quickstart)
-and [W3C OWL primer](https://www.w3.org/TR/owl2-primer/) for richer ontology models.
+Tests cover inferred classifications, SHACL failures, relationship joins,
+combined filters, exact expiry boundaries, per-product totals, local execution,
+and generation with a mocked API client. They do not make API calls.
