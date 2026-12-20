@@ -111,7 +111,7 @@ def format_evidence(rows: list[dict]) -> str:
     sources = defaultdict(list)
     product_details = {}
     for row in rows:
-        source = source_id(row["stock"])
+        source = source_id(row["inventory"])
         product = row["product"]
         totals[product] += int(row["available"])
         sources[product].append(source)
@@ -124,7 +124,7 @@ def format_evidence(rows: list[dict]) -> str:
         passages.append(
             f"[{source}] Product: {row['productLabel']}; SKU: {row['sku']}; "
             f"category: {row['categoryLabel']}; supplied by: {row['supplierLabel']}. "
-            f"Stock batch: {row['batch']}; stored at: {row['locationLabel']}. "
+            f"Inventory batch: {row['batch']}; stored at: {row['locationLabel']}. "
             f"Physically on hand: {row['quantity']} {row['unit']}; "
             f"reserved: {row['reserved']}; on hold: {row['held']}; "
             f"available: {row['available']} {row['unit']} (calculated by SPARQL). "
@@ -209,7 +209,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.refrigerated:
         filters.append("inferred class=RefrigeratedProduct")
     scope = "; ".join(filters) or "all inventory positions"
-    question = f"Summarize available stock, categories, suppliers, locations, and expiry for {scope}."
+    question = f"Summarize available inventory, categories, suppliers, locations, and expiry for {scope}."
     if args.mode == "expiring":
         end = args.as_of + timedelta(days=args.days)
         question += (
@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> None:
         )
     print(f"\nQuestion: {question}")
     if not rows:
-        print("No stock positions match; no generation call was made.")
+        print("No inventory positions match; no generation call was made.")
         return
 
     evidence = format_evidence(rows)

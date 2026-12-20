@@ -2,12 +2,12 @@ PREFIX ex: <https://example.org/inventory#>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
 # Parameters are RDF terms passed with RDFLib initBindings, never string interpolation.
-SELECT DISTINCT ?stock ?batch ?product ?productLabel ?sku ?unit
+SELECT DISTINCT ?inventory ?batch ?product ?productLabel ?sku ?unit
        ?categoryLabel ?supplierLabel ?locationLabel
        ?quantity ?reserved ?held ?available ?expiresAt ?refrigerated
 WHERE {
-    ?stock a ex:Stock ;
-           ex:isStockOf ?product ;
+    ?inventory a ex:Inventory ;
+           ex:isInventoryOf ?product ;
            ex:storedAt ?location ;
            ex:batchCode ?batch ;
            ex:quantity ?quantity ;
@@ -33,4 +33,4 @@ WHERE {
     FILTER (!?refrigeratedOnly || ?refrigerated)
     FILTER (!BOUND(?expiryStart) || (?expiresAt >= ?expiryStart && ?expiresAt <= ?expiryEnd))
 }
-ORDER BY ?productLabel ?expiresAt ?stock
+ORDER BY ?productLabel ?expiresAt ?inventory

@@ -13,7 +13,7 @@ reasoning run locally. Generation is optional and requires an OpenAI API key.
 An **ontology** defines the types of things in a domain, the properties that
 connect them, and logical statements about them. Individual records instantiate
 that vocabulary: Greek yogurt is a product, Meadowbrook Creamery is a supplier,
-and a stock position connects a particular product and batch to a location.
+and a inventory position connects a particular product and batch to a location.
 
 The core model keeps these four relationships:
 
@@ -21,18 +21,18 @@ The core model keeps these four relationships:
 flowchart LR
     Product -->|belongs to| Category
     Product -->|supplied by| Supplier
-    Stock -->|is stock of| Product
-    Stock -->|stored at| Location
+    Inventory -->|is inventory of| Product
+    Inventory -->|stored at| Location
 ```
 
 | Relationship | RDF property |
 | --- | --- |
 | Product belongs to Category | `ex:belongsTo` |
 | Product supplied by Supplier | `ex:suppliedBy` |
-| Stock is stock of Product | `ex:isStockOf` |
-| Stock stored at Location | `ex:storedAt` |
+| Inventory is inventory of Product | `ex:isInventoryOf` |
+| Inventory stored at Location | `ex:storedAt` |
 
-**Product** identifies the catalog item. **Stock** is an inventory position for
+**Product** identifies the catalog item. **Inventory** is an inventory position for
 one product and batch at one location, with on-hand, reserved, and held
 quantities. Batch101 has two positions: yogurt on display and yogurt in the
 backroom. The batch code and expiry are repeated on these positions.
@@ -47,8 +47,8 @@ name local graph resources; the program does not fetch those URLs.
 | [RDF](https://www.w3.org/RDF/) | Represent facts as subject-predicate-object triples | `ex:Batch101Backroom ex:storedAt ex:Cooler1` |
 | [RDFS](https://www.w3.org/TR/rdf-primer/) | Define class hierarchies and property domains/ranges | `DairyProduct rdfs:subClassOf Product` |
 | [OWL](https://www.w3.org/OWL/) | Define logical classifications and infer knowledge | A product with `requiresRefrigeration true` is inferred to be a `RefrigeratedProduct` |
-| [SHACL](https://www.w3.org/TR/shacl/) | Check graph data against explicit constraints | Every stock position has one location and nonnegative quantities |
-| [SPARQL](https://www.w3.org/TR/sparql11-query/) | Query and join graph facts | Find stock positions whose expiry timestamps fall within a three-day window |
+| [SHACL](https://www.w3.org/TR/shacl/) | Check graph data against explicit constraints | Every inventory position has one location and nonnegative quantities |
+| [SPARQL](https://www.w3.org/TR/sparql11-query/) | Query and join graph facts | Find inventory positions whose expiry timestamps fall within a three-day window |
 
 RDF is serialized as Turtle (`.ttl`). RDFLib loads and queries the graph,
 [OWL-RL](https://pypi.org/project/owlrl/) materializes RDFS/OWL 2 RL inferences,
@@ -74,7 +74,7 @@ The implementation runs these stages:
    entailments in memory.
 4. **Retrieve:** Execute the fixed SPARQL query with typed parameter bindings for
    product, category, supplier, location, refrigeration, and optional expiry bounds.
-5. **Prepare evidence:** Render each selected stock position with a source ID.
+5. **Prepare evidence:** Render each selected inventory position with a source ID.
    SPARQL calculates available quantity; Python totals selected positions per
    product, keeping units separate.
 6. **Generate, optionally:** Send only the question and selected evidence to
@@ -112,15 +112,15 @@ python ontology-rag/example.py --product "Greek yogurt"
 ```
 
 No API key is needed for these commands. With no filters, the script selects all
-four stock positions. It prints validation/reasoning status, the query scope,
+four inventory positions. It prints validation/reasoning status, the query scope,
 retrieved evidence, and calculated totals.
 
 ## Example: product, supplier, category, and location
 
-The yogurt query follows `isStockOf` to the product, `belongsTo` to its
+The yogurt query follows `isInventoryOf` to the product, `belongsTo` to its
 category, `suppliedBy` to its supplier, and `storedAt` to each location.
 
-| Stock position | Batch | Location | On hand | Reserved | Held | Available |
+| Inventory position | Batch | Location | On hand | Reserved | Held | Available |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
 | `Batch101Display` | Batch101 | Dairy Case A | 14 | 5 | 3 | 6 cups |
 | `Batch101Backroom` | Batch101 | Walk-in Cooler B | 10 | 3 | 3 | 4 cups |
@@ -131,7 +131,7 @@ Meadowbrook Creamery. They contribute **10 available cups** in total.
 Available quantity is `on hand - reserved - on hold`, evaluated in SPARQL.
 Reserved and held quantities are disjoint subsets of on-hand quantity.
 
-Evidence citations such as `[Batch101Display]` identify graph stock resources.
+Evidence citations such as `[Batch101Display]` identify graph inventory resources.
 The derived `[total-GreekYogurt]` passage contains the Python-calculated total
 and references the contributing positions.
 
@@ -202,7 +202,7 @@ belong in application rules using current data; this example only reads inventor
 The shapes require:
 
 - A product's SKU, unit, refrigeration flag, one category, and one supplier.
-- Each stock position's product, location, batch code, and expiry timestamp.
+- Each inventory position's product, location, batch code, and expiry timestamp.
 - Integer on-hand, reserved, and held quantities, each at least zero.
 - Reserved plus held quantities no greater than on-hand quantity.
 - Correct relationship target classes and one string label per referenced entity.
@@ -217,7 +217,7 @@ RDFS/OWL support inference under open-world semantics. SHACL checks required
 fields and constraints against the loaded graph. For example, an OWL property
 domain does not itself reject an inventory position missing its location.
 
-The single supplier/category cardinalities are demo constraints. Stock expiry
+The single supplier/category cardinalities are demo constraints. Inventory expiry
 is repeated per position; this example does not validate cross-position batch
 consistency or integrate live sales, deliveries, or reservations.
 
@@ -253,7 +253,7 @@ Answers and citations still need review. Totals describe only selected positions
 | File | What to edit |
 | --- | --- |
 | `ontology.ttl` | Classes, core relationships, datatype properties, and OWL classification |
-| `inventory.ttl` | Product/category/supplier/location entities, stock positions, quantities, and expiry |
+| `inventory.ttl` | Product/category/supplier/location entities, inventory positions, quantities, and expiry |
 | `shapes.ttl` | Required fields, types, cardinalities, and quantity constraints |
 | `inventory.rq` | SPARQL joins, filters, ordering, and available-quantity calculation |
 | `example.py` | Loading, validation, reasoning, parameter bindings, totals, and optional generation |

@@ -16,12 +16,12 @@ ex:ProductShape a sh:NodeShape ;
     sh:property [ sh:path ex:belongsTo ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Category ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ex:suppliedBy ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Supplier ; sh:nodeKind sh:IRI ] .
 
-ex:StockShape a sh:NodeShape ;
-    sh:targetClass ex:Stock ;
-    sh:targetSubjectsOf ex:isStockOf, ex:storedAt, ex:quantity ;
-    sh:class ex:Stock ; sh:nodeKind sh:IRI ;
+ex:InventoryShape a sh:NodeShape ;
+    sh:targetClass ex:Inventory ;
+    sh:targetSubjectsOf ex:isInventoryOf, ex:storedAt, ex:quantity ;
+    sh:class ex:Inventory ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
-    sh:property [ sh:path ex:isStockOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Product ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ex:isInventoryOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Product ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ex:storedAt ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Location ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ex:batchCode ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path ex:quantity ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;

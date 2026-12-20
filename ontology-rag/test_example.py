@@ -28,8 +28,8 @@ class OntologyRAGTests(unittest.TestCase):
         for predicate, source, target in (
             (EX.belongsTo, EX.Product, EX.Category),
             (EX.suppliedBy, EX.Product, EX.Supplier),
-            (EX.isStockOf, EX.Stock, EX.Product),
-            (EX.storedAt, EX.Stock, EX.Location),
+            (EX.isInventoryOf, EX.Inventory, EX.Product),
+            (EX.storedAt, EX.Inventory, EX.Location),
         ):
             with self.subTest(predicate=predicate):
                 self.assertIn((predicate, RDFS.domain, source), self.ontology)
@@ -65,7 +65,7 @@ class OntologyRAGTests(unittest.TestCase):
             (EX.reserved, [Literal(12)]),  # 12 reserved + 3 held exceeds 14.
             (EX.expiresAt, [Literal("2026-12-21")]),
             (EX.expiresAt, [Literal("2026-12-21T00:00:00", datatype=XSD.dateTime)]),
-            (EX.isStockOf, [EX.UndefinedProduct]),
+            (EX.isInventoryOf, [EX.UndefinedProduct]),
         )
         for predicate, values in cases:
             with self.subTest(predicate=predicate, values=values):
@@ -114,7 +114,7 @@ class OntologyRAGTests(unittest.TestCase):
 
     def test_product_query_joins_both_positions_without_shared_products(self):
         rows = example.query_inventory(self.graph, product="Greek yogurt")
-        self.assertEqual({row["stock"] for row in rows}, {EX.Batch101Display, EX.Batch101Backroom})
+        self.assertEqual({row["inventory"] for row in rows}, {EX.Batch101Display, EX.Batch101Backroom})
         self.assertEqual(sum(int(row["available"]) for row in rows), 10)
         for row in rows:
             self.assertEqual(str(row["categoryLabel"]), "Refrigerated dairy")
@@ -126,41 +126,41 @@ class OntologyRAGTests(unittest.TestCase):
         for filters in ({"supplier": "Meadowbrook"}, {"category": "dairy products"}):
             with self.subTest(filters=filters):
                 rows = example.query_inventory(self.graph, **filters)
-                self.assertEqual({row["stock"] for row in rows}, expected_dairy)
+                self.assertEqual({row["inventory"] for row in rows}, expected_dairy)
         rows = example.query_inventory(self.graph, location="backroom cooler")
-        self.assertEqual([row["stock"] for row in rows], [EX.Batch101Backroom])
+        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Backroom])
 
     def test_multiple_filters_are_conjunctive(self):
         rows = example.query_inventory(self.graph, product="Greek yogurt", location="front dairy case")
-        self.assertEqual([row["stock"] for row in rows], [EX.Batch101Display])
+        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Display])
         self.assertEqual(int(rows[0]["available"]), 6)
         self.assertEqual(example.query_inventory(self.graph, product="Greek yogurt", supplier="Harvest Pantry"), [])
 
     def test_refrigerated_filter_queries_inferred_class(self):
         rows = example.query_inventory(self.graph, refrigerated_only=True)
-        self.assertEqual({row["stock"] for row in rows}, {
+        self.assertEqual({row["inventory"] for row in rows}, {
             EX.Batch101Display, EX.Batch101Backroom, EX.Batch102Display,
         })
 
-    def test_expiry_window_includes_cutoff_and_excludes_later_stock(self):
+    def test_expiry_window_includes_cutoff_and_excludes_later_inventory(self):
         rows = example.query_inventory(self.graph, as_of=date(2026, 12, 20), days=3)
-        self.assertEqual({row["stock"] for row in rows}, {
+        self.assertEqual({row["inventory"] for row in rows}, {
             EX.Batch101Display, EX.Batch101Backroom, EX.Batch102Display,
         })
 
-    def test_expiry_window_lower_and_upper_boundaries_and_already_expired_stock(self):
+    def test_expiry_window_lower_and_upper_boundaries_and_already_expired_inventory(self):
         graph = copy_graph(self.graph)
-        for stock, expiry in (
+        for inventory, expiry in (
             (EX.Batch101Display, "2026-12-19T23:59:59Z"),
             (EX.Batch101Backroom, "2026-12-20T00:00:00Z"),
             (EX.Batch102Display, "2026-12-23T00:00:00Z"),
             (EX.Batch201Shelf, "2026-12-23T00:00:01Z"),
         ):
-            graph.set((stock, EX.expiresAt, Literal(expiry, datatype=XSD.dateTime)))
+            graph.set((inventory, EX.expiresAt, Literal(expiry, datatype=XSD.dateTime)))
         rows = example.query_inventory(graph, as_of=date(2026, 12, 20), days=3)
-        self.assertEqual({row["stock"] for row in rows}, {EX.Batch101Backroom, EX.Batch102Display})
+        self.assertEqual({row["inventory"] for row in rows}, {EX.Batch101Backroom, EX.Batch102Display})
         rows = example.query_inventory(graph, as_of=date(2026, 12, 20), days=0)
-        self.assertEqual([row["stock"] for row in rows], [EX.Batch101Backroom])
+        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Backroom])
 
     def test_negative_or_overflowing_expiry_window_is_rejected(self):
         for days in (-1, 10**12):
@@ -196,7 +196,7 @@ class OntologyRAGTests(unittest.TestCase):
             redirect_stdout(io.StringIO()) as output,
         ):
             example.main(["--mode", "expiring", "--supplier", "Harvest Pantry", "--generate"])
-        self.assertIn("No stock positions match", output.getvalue())
+        self.assertIn("No inventory positions match", output.getvalue())
         openai.assert_not_called()
 
     def test_generation_receives_only_filtered_evidence_and_calculated_totals(self):

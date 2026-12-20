@@ -10,7 +10,7 @@ ex:InventoryOntology a owl:Ontology ;
 ex:Product a owl:Class .
 ex:Category a owl:Class .
 ex:Supplier a owl:Class .
-ex:Stock a owl:Class ;
+ex:Inventory a owl:Class ;
     rdfs:comment "An inventory position for one product and batch at one location." .
 ex:Location a owl:Class .
 
@@ -37,12 +37,12 @@ ex:belongsTo a owl:ObjectProperty ;
 ex:suppliedBy a owl:ObjectProperty ;
     rdfs:label "supplied by" ;
     rdfs:domain ex:Product ; rdfs:range ex:Supplier .
-ex:isStockOf a owl:ObjectProperty ;
-    rdfs:label "is stock of" ;
-    rdfs:domain ex:Stock ; rdfs:range ex:Product .
+ex:isInventoryOf a owl:ObjectProperty ;
+    rdfs:label "is inventory of" ;
+    rdfs:domain ex:Inventory ; rdfs:range ex:Product .
 ex:storedAt a owl:ObjectProperty ;
     rdfs:label "stored at" ;
-    rdfs:domain ex:Stock ; rdfs:range ex:Location .
+    rdfs:domain ex:Inventory ; rdfs:range ex:Location .
 
 ex:sku a owl:DatatypeProperty ;
     rdfs:domain ex:Product ; rdfs:range xsd:string .
@@ -51,12 +51,12 @@ ex:unit a owl:DatatypeProperty ;
 ex:requiresRefrigeration a owl:DatatypeProperty ;
     rdfs:domain ex:Product ; rdfs:range xsd:boolean .
 ex:batchCode a owl:DatatypeProperty ;
-    rdfs:domain ex:Stock ; rdfs:range xsd:string .
+    rdfs:domain ex:Inventory ; rdfs:range xsd:string .
 ex:quantity a owl:DatatypeProperty ;
-    rdfs:domain ex:Stock ; rdfs:range xsd:integer .
+    rdfs:domain ex:Inventory ; rdfs:range xsd:integer .
 ex:reserved a owl:DatatypeProperty ;
-    rdfs:domain ex:Stock ; rdfs:range xsd:integer .
+    rdfs:domain ex:Inventory ; rdfs:range xsd:integer .
 ex:onHold a owl:DatatypeProperty ;
-    rdfs:domain ex:Stock ; rdfs:range xsd:integer .
+    rdfs:domain ex:Inventory ; rdfs:range xsd:integer .
 ex:expiresAt a owl:DatatypeProperty ;
-    rdfs:domain ex:Stock ; rdfs:range xsd:dateTime .
+    rdfs:domain ex:Inventory ; rdfs:range xsd:dateTime .

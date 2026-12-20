@@ -49,27 +49,27 @@ ex:DryAisle4 a ex:Location ;
     rdfs:label "Dry Grocery Aisle 4" ; skos:altLabel "dry grocery aisle" .
 
 # Batch101 occupies two inventory positions. Expiry is repeated on each position.
-ex:Batch101Display a ex:Stock ;
-    rdfs:label "Yogurt display stock" ;
+ex:Batch101Display a ex:Inventory ;
+    rdfs:label "Yogurt display inventory" ;
     ex:batchCode "Batch101" ;
-    ex:isStockOf ex:GreekYogurt ; ex:storedAt ex:DairyCaseA ;
+    ex:isInventoryOf ex:GreekYogurt ; ex:storedAt ex:DairyCaseA ;
     ex:quantity 14 ; ex:reserved 5 ; ex:onHold 3 ;
     ex:expiresAt "2026-12-21T00:00:00Z"^^xsd:dateTime .
-ex:Batch101Backroom a ex:Stock ;
-    rdfs:label "Yogurt backroom stock" ;
+ex:Batch101Backroom a ex:Inventory ;
+    rdfs:label "Yogurt backroom inventory" ;
     ex:batchCode "Batch101" ;
-    ex:isStockOf ex:GreekYogurt ; ex:storedAt ex:Cooler1 ;
+    ex:isInventoryOf ex:GreekYogurt ; ex:storedAt ex:Cooler1 ;
     ex:quantity 10 ; ex:reserved 3 ; ex:onHold 3 ;
     ex:expiresAt "2026-12-21T00:00:00Z"^^xsd:dateTime .
-ex:Batch102Display a ex:Stock ;
-    rdfs:label "Milk display stock" ;
+ex:Batch102Display a ex:Inventory ;
+    rdfs:label "Milk display inventory" ;
     ex:batchCode "Batch102" ;
-    ex:isStockOf ex:WholeMilk ; ex:storedAt ex:DairyCaseA ;
+    ex:isInventoryOf ex:WholeMilk ; ex:storedAt ex:DairyCaseA ;
     ex:quantity 36 ; ex:reserved 4 ; ex:onHold 2 ;
     ex:expiresAt "2026-12-23T00:00:00Z"^^xsd:dateTime .
-ex:Batch201Shelf a ex:Stock ;
-    rdfs:label "Chickpea shelf stock" ;
+ex:Batch201Shelf a ex:Inventory ;
+    rdfs:label "Chickpea shelf inventory" ;
     ex:batchCode "Batch201" ;
-    ex:isStockOf ex:Chickpeas ; ex:storedAt ex:DryAisle4 ;
+    ex:isInventoryOf ex:Chickpeas ; ex:storedAt ex:DryAisle4 ;
     ex:quantity 80 ; ex:reserved 5 ; ex:onHold 0 ;
     ex:expiresAt "2027-03-01T00:00:00Z"^^xsd:dateTime .
