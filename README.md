@@ -1,6 +1,30 @@
 # Ultimate guide for various RAG techniques
 
-This repository provides implementation guides for Retrieval-Augmented Generation (RAG) techniques. RAG combines retrieved information with a language model to generate responses grounded in relevant sources.
+This repository provides explanations and sample implementations of Retrieval-Augmented Generation (RAG) techniques.
+
+## What is RAG?
+
+Retrieval-Augmented Generation (RAG) is a way to give a language model relevant information from external sources before it generates an answer. An application searches its knowledge sources, selects useful passages or facts, and includes them alongside the user's question in the model's input.
+
+This helps an application answer questions using information such as company handbooks, product documentation, research papers, or support articles. The sources can contain private information or recent updates that the model may not have learned during training. Source identifiers can also help users trace an answer back to its evidence.
+
+For example, when someone asks, "How many days do I have to return a product?", a RAG application retrieves the relevant return-policy passage and asks the model to answer using that passage. If the policy changes, updating the searchable source makes the new information available for future requests.
+
+## How does RAG work?
+
+A typical RAG pipeline has two stages: preparing the knowledge sources and answering questions.
+
+1. **Prepare the sources:** Collect documents or other data, extract their content, and split long documents into smaller passages called chunks. Keep useful metadata, such as document titles and source identifiers.
+2. **Build a searchable index:** Organize the content for retrieval. Depending on the technique, this can use keyword indexes, vector embeddings, ontology concepts, graph relationships, or a combination of these.
+3. **Retrieve relevant evidence:** When a question arrives, search the index and select the passages or facts most relevant to it. Some pipelines filter or rerank the results to improve the evidence supplied to the model.
+4. **Augment the input:** Combine the question, retrieved evidence, and instructions into the model's input. Instructions can ask the model to use the supplied evidence, cite sources, and acknowledge missing information.
+5. **Generate the answer:** The language model uses this input to produce a response. The application can display the answer together with its supporting sources.
+
+Source preparation and indexing usually happen before questions are asked and repeat when the underlying data changes. Retrieval and generation happen for each question.
+
+The quality of a RAG answer depends on both retrieval and generation. Missing, outdated, or irrelevant evidence can lead to poor answers, and a model can still make mistakes when useful evidence is available. RAG helps ground responses, but answers and citations still need evaluation.
+
+The techniques below use different ways to organize and retrieve that evidence.
 
 ## Vector RAG
 
