@@ -3,12 +3,12 @@ PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 
 # Parameters are RDF terms passed with RDFLib initBindings, never string interpolation.
 SELECT DISTINCT ?inventory ?batch ?product ?productLabel ?sku ?unit
-       ?categoryLabel ?supplierLabel ?locationLabel
+       ?categoryLabel ?supplierLabel ?storageAreaLabel
        ?quantity ?reserved ?held ?available ?expiresAt ?refrigerated
 WHERE {
     ?inventory a ex:Inventory ;
            ex:isInventoryOf ?product ;
-           ex:storedAt ?location ;
+           ex:storedIn ?storageArea ;
            ex:batchCode ?batch ;
            ex:quantity ?quantity ;
            ex:reserved ?reserved ;
@@ -21,7 +21,7 @@ WHERE {
              ex:suppliedBy ?supplier .
     ?category rdfs:label ?categoryLabel .
     ?supplier rdfs:label ?supplierLabel .
-    ?location rdfs:label ?locationLabel .
+    ?storageArea rdfs:label ?storageAreaLabel .
 
     BIND (?quantity - ?reserved - ?held AS ?available)
     BIND (EXISTS { ?product a ex:RefrigeratedProduct } AS ?refrigerated)
@@ -29,7 +29,7 @@ WHERE {
     FILTER (!BOUND(?productFilter) || ?product = ?productFilter)
     FILTER (!BOUND(?categoryFilter) || ?category = ?categoryFilter)
     FILTER (!BOUND(?supplierFilter) || ?supplier = ?supplierFilter)
-    FILTER (!BOUND(?locationFilter) || ?location = ?locationFilter)
+    FILTER (!BOUND(?storageAreaFilter) || ?storageArea = ?storageAreaFilter)
     FILTER (!?refrigeratedOnly || ?refrigerated)
     FILTER (!BOUND(?expiryStart) || (?expiresAt >= ?expiryStart && ?expiresAt <= ?expiryEnd))
 }

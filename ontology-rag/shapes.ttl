@@ -18,11 +18,11 @@ ex:ProductShape a sh:NodeShape ;
 
 ex:InventoryShape a sh:NodeShape ;
     sh:targetClass ex:Inventory ;
-    sh:targetSubjectsOf ex:isInventoryOf, ex:storedAt, ex:quantity ;
+    sh:targetSubjectsOf ex:isInventoryOf, ex:storedIn, ex:quantity ;
     sh:class ex:Inventory ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path ex:isInventoryOf ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Product ; sh:nodeKind sh:IRI ] ;
-    sh:property [ sh:path ex:storedAt ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:Location ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ex:storedIn ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ex:StorageArea ; sh:nodeKind sh:IRI ] ;
     sh:property [ sh:path ex:batchCode ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
     sh:property [ sh:path ex:quantity ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
     sh:property [ sh:path ex:reserved ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ; sh:minInclusive 0 ] ;
@@ -47,7 +47,7 @@ ex:SupplierShape a sh:NodeShape ;
     sh:targetClass ex:Supplier ; sh:targetObjectsOf ex:suppliedBy ;
     sh:class ex:Supplier ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .
-ex:LocationShape a sh:NodeShape ;
-    sh:targetClass ex:Location ; sh:targetObjectsOf ex:storedAt ;
-    sh:class ex:Location ; sh:nodeKind sh:IRI ;
+ex:StorageAreaShape a sh:NodeShape ;
+    sh:targetClass ex:StorageArea ; sh:targetObjectsOf ex:storedIn ;
+    sh:class ex:StorageArea ; sh:nodeKind sh:IRI ;
     sh:property [ sh:path rdfs:label ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] .

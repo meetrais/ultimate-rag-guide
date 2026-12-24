@@ -29,7 +29,7 @@ class OntologyRAGTests(unittest.TestCase):
             (EX.belongsTo, EX.Product, EX.Category),
             (EX.suppliedBy, EX.Product, EX.Supplier),
             (EX.isInventoryOf, EX.Inventory, EX.Product),
-            (EX.storedAt, EX.Inventory, EX.Location),
+            (EX.storedIn, EX.Inventory, EX.StorageArea),
         ):
             with self.subTest(predicate=predicate):
                 self.assertIn((predicate, RDFS.domain, source), self.ontology)
@@ -55,8 +55,8 @@ class OntologyRAGTests(unittest.TestCase):
 
     def test_shacl_rejects_missing_multiple_negative_and_inconsistent_fields(self):
         cases = (
-            (EX.storedAt, []),
-            (EX.storedAt, [EX.DairyCaseA, EX.Cooler1]),
+            (EX.storedIn, []),
+            (EX.storedIn, [EX.DairyDisplayCase, EX.BackroomWalkInCooler]),
             (EX.quantity, []),
             (EX.quantity, [Literal(-1)]),
             (EX.quantity, [Literal("14")]),
@@ -70,9 +70,9 @@ class OntologyRAGTests(unittest.TestCase):
         for predicate, values in cases:
             with self.subTest(predicate=predicate, values=values):
                 data = copy_graph(self.data)
-                data.remove((EX.Batch101Display, predicate, None))
+                data.remove((EX.GreekYogurtDisplayStock, predicate, None))
                 for value in values:
-                    data.add((EX.Batch101Display, predicate, value))
+                    data.add((EX.GreekYogurtDisplayStock, predicate, value))
                 with self.assertRaisesRegex(ValueError, "SHACL validation failed"):
                     example.validate_inventory(data, self.ontology, self.shapes)
 
@@ -90,7 +90,7 @@ class OntologyRAGTests(unittest.TestCase):
 
     def test_invalid_data_stops_before_reasoning_and_generation(self):
         data = copy_graph(self.data)
-        data.remove((EX.Batch101Display, EX.storedAt, None))
+        data.remove((EX.GreekYogurtDisplayStock, EX.storedIn, None))
         with (
             patch.object(example, "load_graphs", return_value=(data, self.ontology, self.shapes)),
             patch.object(example, "DeductiveClosure") as reasoning,
@@ -114,53 +114,66 @@ class OntologyRAGTests(unittest.TestCase):
 
     def test_product_query_joins_both_positions_without_shared_products(self):
         rows = example.query_inventory(self.graph, product="Greek yogurt")
-        self.assertEqual({row["inventory"] for row in rows}, {EX.Batch101Display, EX.Batch101Backroom})
+        self.assertEqual(
+            {row["inventory"] for row in rows},
+            {EX.GreekYogurtDisplayStock, EX.GreekYogurtBackroomStock},
+        )
         self.assertEqual(sum(int(row["available"]) for row in rows), 10)
         for row in rows:
             self.assertEqual(str(row["categoryLabel"]), "Refrigerated dairy")
             self.assertEqual(str(row["supplierLabel"]), "Meadowbrook Creamery")
             self.assertTrue(row["refrigerated"].toPython())
 
-    def test_supplier_category_and_location_filters(self):
-        expected_dairy = {EX.Batch101Display, EX.Batch101Backroom, EX.Batch102Display}
+    def test_supplier_category_and_storage_area_filters(self):
+        expected_dairy = {
+            EX.GreekYogurtDisplayStock, EX.GreekYogurtBackroomStock, EX.WholeMilkDisplayStock,
+        }
         for filters in ({"supplier": "Meadowbrook"}, {"category": "dairy products"}):
             with self.subTest(filters=filters):
                 rows = example.query_inventory(self.graph, **filters)
                 self.assertEqual({row["inventory"] for row in rows}, expected_dairy)
-        rows = example.query_inventory(self.graph, location="backroom cooler")
-        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Backroom])
+        for name in ("backroom cooler", "Backroom walk-in cooler", "BackroomWalkInCooler"):
+            with self.subTest(storage_area=name):
+                rows = example.query_inventory(self.graph, storage_area=name)
+                self.assertEqual([row["inventory"] for row in rows], [EX.GreekYogurtBackroomStock])
+                self.assertEqual(str(rows[0]["storageAreaLabel"]), "Backroom walk-in cooler")
 
     def test_multiple_filters_are_conjunctive(self):
-        rows = example.query_inventory(self.graph, product="Greek yogurt", location="front dairy case")
-        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Display])
+        rows = example.query_inventory(
+            self.graph, product="Greek yogurt", storage_area="front dairy case",
+        )
+        self.assertEqual([row["inventory"] for row in rows], [EX.GreekYogurtDisplayStock])
         self.assertEqual(int(rows[0]["available"]), 6)
         self.assertEqual(example.query_inventory(self.graph, product="Greek yogurt", supplier="Harvest Pantry"), [])
 
     def test_refrigerated_filter_queries_inferred_class(self):
         rows = example.query_inventory(self.graph, refrigerated_only=True)
         self.assertEqual({row["inventory"] for row in rows}, {
-            EX.Batch101Display, EX.Batch101Backroom, EX.Batch102Display,
+            EX.GreekYogurtDisplayStock, EX.GreekYogurtBackroomStock, EX.WholeMilkDisplayStock,
         })
 
     def test_expiry_window_includes_cutoff_and_excludes_later_inventory(self):
         rows = example.query_inventory(self.graph, as_of=date(2026, 12, 20), days=3)
         self.assertEqual({row["inventory"] for row in rows}, {
-            EX.Batch101Display, EX.Batch101Backroom, EX.Batch102Display,
+            EX.GreekYogurtDisplayStock, EX.GreekYogurtBackroomStock, EX.WholeMilkDisplayStock,
         })
 
     def test_expiry_window_lower_and_upper_boundaries_and_already_expired_inventory(self):
         graph = copy_graph(self.graph)
         for inventory, expiry in (
-            (EX.Batch101Display, "2026-12-19T23:59:59Z"),
-            (EX.Batch101Backroom, "2026-12-20T00:00:00Z"),
-            (EX.Batch102Display, "2026-12-23T00:00:00Z"),
-            (EX.Batch201Shelf, "2026-12-23T00:00:01Z"),
+            (EX.GreekYogurtDisplayStock, "2026-12-19T23:59:59Z"),
+            (EX.GreekYogurtBackroomStock, "2026-12-20T00:00:00Z"),
+            (EX.WholeMilkDisplayStock, "2026-12-23T00:00:00Z"),
+            (EX.ChickpeaShelfStock, "2026-12-23T00:00:01Z"),
         ):
             graph.set((inventory, EX.expiresAt, Literal(expiry, datatype=XSD.dateTime)))
         rows = example.query_inventory(graph, as_of=date(2026, 12, 20), days=3)
-        self.assertEqual({row["inventory"] for row in rows}, {EX.Batch101Backroom, EX.Batch102Display})
+        self.assertEqual(
+            {row["inventory"] for row in rows},
+            {EX.GreekYogurtBackroomStock, EX.WholeMilkDisplayStock},
+        )
         rows = example.query_inventory(graph, as_of=date(2026, 12, 20), days=0)
-        self.assertEqual([row["inventory"] for row in rows], [EX.Batch101Backroom])
+        self.assertEqual([row["inventory"] for row in rows], [EX.GreekYogurtBackroomStock])
 
     def test_negative_or_overflowing_expiry_window_is_rejected(self):
         for days in (-1, 10**12):
@@ -173,10 +186,12 @@ class OntologyRAGTests(unittest.TestCase):
         self.assertIn("[total-WholeMilk] organic whole milk: 30 available cartons", evidence)
         self.assertIn("[total-Chickpeas] canned chickpeas: 75 available cans", evidence)
         selected = example.format_evidence(
-            example.query_inventory(self.graph, product="Greek yogurt", location="front dairy case")
+            example.query_inventory(
+                self.graph, product="Greek yogurt", storage_area="front dairy case",
+            )
         )
         self.assertIn("6 available cups", selected)
-        self.assertNotIn("[Batch101Backroom]", selected)
+        self.assertNotIn("[GreekYogurtBackroomStock]", selected)
         self.assertNotIn("10 available cups", selected)
 
     def test_cli_is_local_by_default(self):
@@ -206,16 +221,18 @@ class OntologyRAGTests(unittest.TestCase):
             redirect_stdout(io.StringIO()) as output,
         ):
             client = openai.return_value.__enter__.return_value
-            client.responses.create.return_value.output_text = "6 cups available [Batch101Display]."
-            example.main(["--product", "Greek yogurt", "--location", "front dairy case", "--generate"])
+            client.responses.create.return_value.output_text = "6 cups available [GreekYogurtDisplayStock]."
+            example.main([
+                "--product", "Greek yogurt", "--storage-area", "front dairy case", "--generate",
+            ])
         request = client.responses.create.call_args.kwargs
-        self.assertIn("[Batch101Display]", request["input"])
+        self.assertIn("[GreekYogurtDisplayStock]", request["input"])
         self.assertIn("[total-GreekYogurt]", request["input"])
         self.assertIn("6 available cups", request["input"])
-        self.assertNotIn("[Batch101Backroom]", request["input"])
-        self.assertNotIn("[Batch102Display]", request["input"])
-        self.assertNotIn("[Batch201Shelf]", request["input"])
-        self.assertIn("6 cups available [Batch101Display].", output.getvalue())
+        self.assertNotIn("[GreekYogurtBackroomStock]", request["input"])
+        self.assertNotIn("[WholeMilkDisplayStock]", request["input"])
+        self.assertNotIn("[ChickpeaShelfStock]", request["input"])
+        self.assertIn("6 cups available [GreekYogurtDisplayStock].", output.getvalue())
 
 
 if __name__ == "__main__":

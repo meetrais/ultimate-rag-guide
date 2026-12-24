@@ -71,7 +71,7 @@ def query_inventory(
     product: str | None = None,
     category: str | None = None,
     supplier: str | None = None,
-    location: str | None = None,
+    storage_area: str | None = None,
     refrigerated_only: bool = False,
     as_of: date | None = None,
     days: int = 3,
@@ -84,7 +84,7 @@ def query_inventory(
         ("productFilter", product, EX.Product),
         ("categoryFilter", category, EX.Category),
         ("supplierFilter", supplier, EX.Supplier),
-        ("locationFilter", location, EX.Location),
+        ("storageAreaFilter", storage_area, EX.StorageArea),
     ):
         if value is not None:
             bindings[name] = resolve_entity(graph, value, entity_type)
@@ -124,7 +124,7 @@ def format_evidence(rows: list[dict]) -> str:
         passages.append(
             f"[{source}] Product: {row['productLabel']}; SKU: {row['sku']}; "
             f"category: {row['categoryLabel']}; supplied by: {row['supplierLabel']}. "
-            f"Inventory batch: {row['batch']}; stored at: {row['locationLabel']}. "
+            f"Inventory batch: {row['batch']}; stored in: {row['storageAreaLabel']}. "
             f"Physically on hand: {row['quantity']} {row['unit']}; "
             f"reserved: {row['reserved']}; on hold: {row['held']}; "
             f"available: {row['available']} {row['unit']} (calculated by SPARQL). "
@@ -165,7 +165,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--product", help="Exact product label, alias, SKU, or local RDF ID.")
     parser.add_argument("--category", help="Exact category label, alias, or local RDF ID.")
     parser.add_argument("--supplier", help="Exact supplier label, alias, or local RDF ID.")
-    parser.add_argument("--location", help="Exact location label, alias, or local RDF ID.")
+    parser.add_argument("--storage-area", help="Exact storage area label, alias, or local RDF ID.")
     parser.add_argument(
         "--refrigerated", action="store_true",
         help="Select inferred RefrigeratedProduct instances.",
@@ -192,7 +192,7 @@ def main(argv: list[str] | None = None) -> None:
             product=args.product,
             category=args.category,
             supplier=args.supplier,
-            location=args.location,
+            storage_area=args.storage_area,
             refrigerated_only=args.refrigerated,
             as_of=args.as_of if args.mode == "expiring" else None,
             days=args.days,
@@ -202,14 +202,17 @@ def main(argv: list[str] | None = None) -> None:
 
     print("SHACL validation passed; RDFS/OWL 2 RL reasoning completed.")
     filters = [
-        f"{name}={getattr(args, name)}"
-        for name in ("product", "category", "supplier", "location")
+        f"{name.replace('_', ' ')}={getattr(args, name)}"
+        for name in ("product", "category", "supplier", "storage_area")
         if getattr(args, name) is not None
     ]
     if args.refrigerated:
         filters.append("inferred class=RefrigeratedProduct")
     scope = "; ".join(filters) or "all inventory positions"
-    question = f"Summarize available inventory, categories, suppliers, locations, and expiry for {scope}."
+    question = (
+        "Summarize available inventory, categories, suppliers, storage areas, "
+        f"and expiry for {scope}."
+    )
     if args.mode == "expiring":
         end = args.as_of + timedelta(days=args.days)
         question += (

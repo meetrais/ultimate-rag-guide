@@ -11,8 +11,10 @@ ex:Product a owl:Class .
 ex:Category a owl:Class .
 ex:Supplier a owl:Class .
 ex:Inventory a owl:Class ;
-    rdfs:comment "An inventory position for one product and batch at one location." .
-ex:Location a owl:Class .
+    rdfs:comment "An inventory position for one product and batch in one storage area." .
+ex:StorageArea a owl:Class ;
+    rdfs:label "Storage area" ;
+    rdfs:comment "An area within a store where stock is displayed or stored, such as a display case, backroom cooler, or grocery aisle." .
 
 # RDFS: a dairy product is also a product.
 ex:DairyProduct a owl:Class ;
@@ -40,9 +42,9 @@ ex:suppliedBy a owl:ObjectProperty ;
 ex:isInventoryOf a owl:ObjectProperty ;
     rdfs:label "is inventory of" ;
     rdfs:domain ex:Inventory ; rdfs:range ex:Product .
-ex:storedAt a owl:ObjectProperty ;
-    rdfs:label "stored at" ;
-    rdfs:domain ex:Inventory ; rdfs:range ex:Location .
+ex:storedIn a owl:ObjectProperty ;
+    rdfs:label "stored in" ;
+    rdfs:domain ex:Inventory ; rdfs:range ex:StorageArea .
 
 ex:sku a owl:DatatypeProperty ;
     rdfs:domain ex:Product ; rdfs:range xsd:string .

@@ -5,14 +5,14 @@ Follow one question through a working Python example:
 > How much Greek yogurt is available, who supplies it, and where is it stored?
 
 This guide uses fictional Whole Foods inventory dated **2026-12-20**. All
-products, suppliers, quantities, and locations are teaching data. Validation,
+products, suppliers, quantities, and storage areas are teaching data. Validation,
 reasoning, and retrieval run locally without an API key. Generating a
 natural-language answer with OpenAI is optional.
 
 ## What makes this Ontology RAG?
 
 An **ontology** defines a domain's shared vocabulary and logical relationships.
-Here it defines what a product, supplier, category, location, and inventory
+Here it defines what a product, supplier, category, storage area, and inventory
 position mean, how they connect, and how a refrigerated product is classified.
 
 The **data** contains individual facts: Greek yogurt is a dairy product, its
@@ -72,10 +72,10 @@ python ontology-rag/example.py --product "Greek yogurt"
 The program reports successful validation and reasoning, then prints **two
 inventory positions** and their evidence. Look for these values:
 
-| Source ID | Location | On hand | Reserved | On hold | Available |
+| Source ID | Storage area | On hand | Reserved | On hold | Available |
 | --- | --- | ---: | ---: | ---: | ---: |
-| `Batch101Display` | Dairy Case A | 14 | 5 | 3 | 6 cups |
-| `Batch101Backroom` | Walk-in Cooler B | 10 | 3 | 3 | 4 cups |
+| `GreekYogurtDisplayStock` | Dairy display case | 14 | 5 | 3 | 6 cups |
+| `GreekYogurtBackroomStock` | Backroom walk-in cooler | 10 | 3 | 3 | 4 cups |
 
 Both positions contain organic Greek yogurt, belong to the Refrigerated dairy
 category, and connect to Meadowbrook Creamery as supplier. Their combined
@@ -97,44 +97,52 @@ positions per product. A language model is not needed for either calculation.
 ## Step 2: Understand the inventory model and RDF facts
 
 A **product** is a catalog item. An **inventory position** is stock for one
-product and batch at one location. Batch101 has two positions because the same
-yogurt batch is stored on display and in the backroom. Batch code and expiry
-are recorded on each position.
+product and batch in one **storage area**: a place within the store where stock
+is displayed or stored, such as a display case, backroom cooler, or grocery aisle.
+Batch101 has two positions because the same yogurt batch is stored on display
+and in the backroom. Batch code and expiry are recorded on each position.
+
+Inventory IDs describe the product and stock position, such as
+`GreekYogurtBackroomStock`. Storage-area IDs describe the area, such as
+`BackroomWalkInCooler`. The batch code remains a separate field, so both yogurt
+positions can refer to `Batch101` without making the batch and position the same
+resource.
 
 The ontology defines four core relationships:
 
 ```mermaid
 flowchart LR
     Inventory[Inventory position] -->|ex:isInventoryOf| Product
-    Inventory -->|ex:storedAt| Location
+    Inventory -->|ex:storedIn| StorageArea
     Product -->|ex:belongsTo| Category
     Product -->|ex:suppliedBy| Supplier
 ```
 
-For the backroom yogurt, these links connect `Batch101Backroom` to `GreekYogurt`
-and `Cooler1`, then connect the product to `RefrigeratedDairy` and
-`MeadowbrookCreamery`. The identifiers let a query join all those records.
+For the backroom yogurt, these links connect `GreekYogurtBackroomStock` to
+`GreekYogurt` and `BackroomWalkInCooler`, then connect the product to
+`RefrigeratedDairy` and `MeadowbrookCreamery`. The identifiers let a query join
+all those records.
 
 **RDF (Resource Description Framework)** represents a fact as a triple:
 **subject, predicate, object**. This line in [inventory.ttl](inventory.ttl)
 says that the backroom position is stored in the cooler:
 
 ```turtle
-ex:Batch101Backroom ex:storedAt ex:Cooler1 .
+ex:GreekYogurtBackroomStock ex:storedIn ex:BackroomWalkInCooler .
 ```
 
-Here, `Batch101Backroom` is the subject, `storedAt` is the relationship
-(predicate), and `Cooler1` is the object.
+Here, `GreekYogurtBackroomStock` is the subject, `storedIn` is the relationship
+(predicate), and `BackroomWalkInCooler` is the object.
 
 The `.ttl` files use **Turtle**, a readable syntax for RDF. Here is the full
 backroom inventory record:
 
 ```turtle
-ex:Batch101Backroom a ex:Inventory ;
-    rdfs:label "Yogurt backroom inventory" ;
+ex:GreekYogurtBackroomStock a ex:Inventory ;
+    rdfs:label "Greek yogurt backroom stock" ;
     ex:batchCode "Batch101" ;
     ex:isInventoryOf ex:GreekYogurt ;
-    ex:storedAt ex:Cooler1 ;
+    ex:storedIn ex:BackroomWalkInCooler ;
     ex:quantity 10 ;
     ex:reserved 3 ;
     ex:onHold 3 ;
@@ -149,12 +157,12 @@ Read the syntax as follows:
 | `a` | Shorthand for `rdf:type`: this resource is an instance of `Inventory` |
 | `;` | Continue describing the same subject with another predicate and object |
 | `rdfs:label` | Human-readable name |
-| `ex:Cooler1` | Identifier of another resource |
+| `ex:BackroomWalkInCooler` | Identifier of another resource |
 | `10` or `"Batch101"` | Literal values, rather than links to other resources |
 | `^^xsd:dateTime` | Datatype declaring that the quoted value is a timestamp |
 
 The snippets use prefixes declared at the top of the Turtle files.
-`ex:Inventory` is a **class**; `ex:Batch101Backroom` is one **instance**.
+`ex:Inventory` is a **class**; `ex:GreekYogurtBackroomStock` is one **instance**.
 `ex:GreekYogurt` identifies the same product in both yogurt positions, regardless
 of its display name or aliases.
 
@@ -165,26 +173,27 @@ Before using records as evidence, the application checks them with **SHACL
 [shapes.ttl](shapes.ttl) and find `InventoryShape`.
 
 For example, this property constraint requires each inventory position to have
-exactly one location, represented by an identifier whose resource is a `Location`:
+exactly one storage area, represented by an identifier whose resource is a
+`StorageArea`:
 
 ```turtle
 sh:property [
-    sh:path ex:storedAt ;
+    sh:path ex:storedIn ;
     sh:minCount 1 ;
     sh:maxCount 1 ;
-    sh:class ex:Location ;
+    sh:class ex:StorageArea ;
     sh:nodeKind sh:IRI
 ] ;
 ```
 
 `sh:path` chooses the property. `sh:minCount` and `sh:maxCount` set the allowed
 number of values. An IRI is the kind of identifier used for resources such as
-`ex:Cooler1`.
+`ex:BackroomWalkInCooler`.
 
 The complete shapes also require:
 
 - Product SKU, unit, refrigeration flag, one category, and one supplier.
-- Inventory product, location, batch code, and UTC expiry timestamp.
+- Inventory product, storage area, batch code, and UTC expiry timestamp.
 - Nonnegative integers for on-hand, reserved, and held quantities.
 - Reserved plus held quantities no greater than on-hand stock.
 - Appropriate entity types and one string label per referenced entity.
@@ -199,9 +208,9 @@ If validation fails, the CLI exits with status 2 and prints a report identifying
 the resource and violated constraint. Reasoning, retrieval, and generation do
 not proceed.
 
-**Try it:** In `inventory.ttl`, change only `Batch101Display`'s reserved quantity
-from `5` to `12`, then rerun the yogurt command from Step 1. The record is
-rejected because `12 + 3 > 14`. Restore the value to `5` before continuing.
+**Try it:** In `inventory.ttl`, change only `GreekYogurtDisplayStock`'s reserved
+quantity from `5` to `12`, then rerun the yogurt command from Step 1. The record
+is rejected because `12 + 3 > 14`. Restore the value to `5` before continuing.
 
 ## Step 4: Infer additional classifications with RDFS and OWL
 
@@ -273,8 +282,9 @@ not explicitly written on yogurt or milk in `inventory.ttl`.
 
 RDFS/OWL describe logical implications under an open-world view: a missing fact
 is not automatically false. SHACL supplies the application's explicit
-requirements. For example, declaring `storedAt`'s range as `Location` can infer
-a target's type; it does not require every inventory position to have a location.
+requirements. For example, declaring `storedIn`'s range as `StorageArea` can infer
+a target's type; it does not require every inventory position to have a storage
+area.
 
 ## Step 5: Retrieve connected evidence with SPARQL
 
@@ -285,11 +295,11 @@ This simplified excerpt shows the main joins and calculation; the source file
 contains the prefixes, additional fields, and filters:
 
 ```sparql
-SELECT ?inventory ?productLabel ?supplierLabel ?locationLabel ?available
+SELECT ?inventory ?productLabel ?supplierLabel ?storageAreaLabel ?available
 WHERE {
     ?inventory a ex:Inventory ;
                ex:isInventoryOf ?product ;
-               ex:storedAt ?location ;
+               ex:storedIn ?storageArea ;
                ex:quantity ?quantity ;
                ex:reserved ?reserved ;
                ex:onHold ?held .
@@ -297,7 +307,7 @@ WHERE {
              rdfs:label ?productLabel ;
              ex:suppliedBy ?supplier .
     ?supplier rdfs:label ?supplierLabel .
-    ?location rdfs:label ?locationLabel .
+    ?storageArea rdfs:label ?storageAreaLabel .
     BIND (?quantity - ?reserved - ?held AS ?available)
 }
 ```
@@ -313,11 +323,11 @@ refrigeration status.
 Retrieve only the yogurt on display:
 
 ```sh
-python ontology-rag/example.py --product "Greek yogurt" --location "front dairy case"
+python ontology-rag/example.py --product "Greek yogurt" --storage-area "front dairy case"
 ```
 
-Expected: **one position**, `Batch101Display`, with **6 available cups**.
-Filters combine with **AND**: a record must match both product and location.
+Expected: **one position**, `GreekYogurtDisplayStock`, with **6 available cups**.
+Filters combine with **AND**: a record must match both product and storage area.
 The displayed total therefore covers only the selected position.
 
 Try other filters independently:
@@ -326,7 +336,7 @@ Try other filters independently:
 | --- | --- |
 | `--supplier "Meadowbrook"` | Two yogurt positions and one milk position |
 | `--category "dairy products"` | Two yogurt positions and one milk position |
-| `--location "backroom cooler"` | Backroom yogurt only: 4 available cups |
+| `--storage-area "backroom cooler"` | Backroom yogurt only: 4 available cups |
 | `--product "WFM-DEMO-CHK-001"` | Chickpeas only: 75 available cans |
 | No flags | All four positions; separate totals of 10 cups, 30 cartons, and 75 cans |
 
@@ -346,8 +356,9 @@ graph.query(query, initBindings=bindings)
 
 The query returns structured rows, without relevance scores. `format_evidence()`
 turns each row into a passage with its inventory source ID, such as
-`[Batch101Display]`. It also creates `[total-GreekYogurt]`, a Python-calculated
-total referencing the contributing positions. Products and units stay separate.
+`[GreekYogurtDisplayStock]`. It also creates `[total-GreekYogurt]`, a
+Python-calculated total referencing the contributing positions. Products and
+units stay separate.
 
 ## Step 6: Combine inferred classes with an expiry window
 
@@ -410,9 +421,10 @@ python ontology-rag/example.py --product "Greek yogurt" --generate
 
 An answer might say:
 
-> There are 10 available cups of organic Greek yogurt: 6 in Dairy Case A
-> [Batch101Display] and 4 in Walk-in Cooler B [Batch101Backroom]. Both are
-> supplied by Meadowbrook Creamery [Batch101Display] [Batch101Backroom].
+> There are 10 available cups of organic Greek yogurt: 6 in the dairy display
+> case [GreekYogurtDisplayStock] and 4 in the backroom walk-in cooler
+> [GreekYogurtBackroomStock]. Both are supplied by Meadowbrook Creamery
+> [GreekYogurtDisplayStock] [GreekYogurtBackroomStock].
 
 The wording can vary. Check that each claim agrees with its cited evidence.
 The instructions ask the model to use only the supplied facts and totals,
