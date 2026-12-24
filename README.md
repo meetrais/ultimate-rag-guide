@@ -26,6 +26,38 @@ The quality of a RAG answer depends on both retrieval and generation. Missing, o
 
 The techniques below use different ways to organize and retrieve that evidence.
 
+## Naive RAG
+
+Uses a basic retrieve-then-generate pipeline: split documents into chunks, index them, retrieve the chunks most relevant to a question, and pass them to the language model. Useful as a starting point for RAG applications and a baseline for evaluating more advanced techniques.
+
+## Multi-Query RAG
+
+Generates several variations of the user's question, retrieves evidence for each variation, and combines the results while removing duplicates. Useful when a single query may miss relevant information because of differences in wording or perspective.
+
+## Hybrid Search RAG
+
+Combines keyword search with semantic vector search, then merges or reranks the results before generation. Useful when retrieval needs to match both exact terms, such as product codes or names, and passages that express the same meaning in different words.
+
+## Self-RAG
+
+Uses model-driven reflection to decide when retrieval is needed and assess the relevance of retrieved evidence, the support for generated claims, and the quality of an answer. Useful when an application needs to adapt retrieval and generation based on these assessments, though model judgments still require evaluation.
+
+## Corrective RAG
+
+Evaluates the quality of retrieved evidence and takes corrective action when it is weak or irrelevant, such as refining retrieval or searching additional sources. Useful when the initial search may return incomplete or unreliable context for answering a question.
+
+## GraphRAG
+
+Retrieves information from a graph of entities and their relationships, providing connected facts as context for generation. Useful for questions that require connecting information across multiple entities or sources.
+
+## Agentic RAG
+
+Uses an agent to choose retrieval tools or sources, inspect results, and decide whether further searches are needed before answering. Useful for tasks that require flexible retrieval across multiple systems or several rounds of investigation.
+
+## Multi-Hop RAG
+
+Retrieves evidence in multiple dependent steps, using information found in one step to guide the next search. Useful for questions whose answers require connecting facts across documents, such as finding a company's founder and then retrieving that person's birthplace.
+
 ## Vector RAG
 
 Represents documents and queries as vector embeddings, then retrieves semantically similar document chunks to inform the model's response. Useful for searching unstructured text when relevant content uses different wording from the query.
@@ -37,10 +69,6 @@ Try the [simple Python example](vector-rag/README.md) to embed a document, retri
 Uses a formal model of domain concepts, relationships, and rules to guide retrieval. Useful when consistent terminology and domain-specific constraints are important for finding and interpreting information.
 
 Try the [Python example](ontology-rag/README.md) using fictional Whole Foods inventory to model RDF facts, validate them with SHACL, infer classifications with RDFS/OWL, and retrieve inventory and upcoming expiries with SPARQL. Optional answer generation adds source references.
-
-## Graph RAG
-
-Retrieves information from a graph of entities and their relationships, providing connected facts as context for generation. Useful for questions that require connecting information across multiple entities or sources.
 
 ## Context RAG
 
