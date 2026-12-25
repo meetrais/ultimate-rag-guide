@@ -83,62 +83,11 @@ The learning steps below explain RDF, RDFS, OWL, and SHACL separately. That
 teaching order differs from the execution order shown above. Without
 `--generate`, the script stops after printing the retrieved evidence and totals.
 
-## Step 1: Run your first inventory query
+Read the concepts and command examples first. Step 8 contains the environment
+setup and first query; complete that setup before trying the other commands
+or exercises.
 
-Use **Python 3.10 or newer**. Run all shell commands in this guide from the
-repository root.
-
-Create a virtual environment if you do not already have one:
-
-```sh
-python -m venv .venv
-```
-
-Activate it in PowerShell:
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-```
-
-Or on macOS/Linux:
-
-```sh
-source .venv/bin/activate
-```
-
-Install the dependencies and run a query:
-
-```sh
-python -m pip install -r ontology-rag/requirements.txt
-python ontology-rag/example.py --product "Greek yogurt"
-```
-
-The program reports successful validation and reasoning, then prints **two
-inventory positions** and their evidence. The quantities below are in cups:
-
-| Source ID | Storage area | On hand | Reserved | On hold | Available |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `GreekYogurtDisplayStock` | Dairy display case | 14 | 5 | 3 | 6 cups |
-| `GreekYogurtBackroomStock` | Backroom walk-in cooler | 10 | 3 | 3 | 4 cups |
-
-Both positions refer to organic Greek yogurt. The product belongs to the
-Refrigerated dairy category and is supplied by Meadowbrook Creamery. The two
-positions have **10 available cups** in total.
-
-The calculation is:
-
-```text
-available = on hand - reserved - on hold
-display:   14 - 5 - 3 = 6 cups
-backroom:  10 - 3 - 3 = 4 cups
-total:      6 + 4     = 10 cups
-```
-
-Reserved and held units are separate, non-overlapping subsets of on-hand stock.
-SPARQL calculates availability for each position; Python adds the selected
-positions per product. A language model is not needed for either calculation.
-
-## Step 2: RDF — record the inventory facts
+## Step 1: RDF — record the inventory facts
 
 RDF represents each fact as a **subject, predicate, object** triple. Read the
 product and its backroom stock together in this excerpt from
@@ -188,7 +137,7 @@ not require network requests. Later snippets also use `owl:` for
 `http://www.w3.org/2002/07/owl#` and `sh:` for `http://www.w3.org/ns/shacl#`.
 Their prefixes are declared in the source files.
 
-## Step 3: RDFS — define vocabulary and inheritance
+## Step 2: RDFS — define vocabulary and inheritance
 
 RDFS describes classes, properties, and how they relate. In
 [ontology.ttl](ontology.ttl), `DairyProduct` is a subclass of `Product`:
@@ -218,13 +167,13 @@ ex:storedIn rdfs:domain ex:Inventory ;
 Using `storedIn` implies that the subject is an `Inventory` instance and the
 object is a `StorageArea` instance. These statements support type inference.
 They do not require every inventory position to have a storage area; SHACL
-expresses that requirement in Step 5.
+expresses that requirement in Step 4.
 
 The model also distinguishes a class from a business category: `DairyProduct`
 is a class, while `RefrigeratedDairy` is a category resource connected to products
 by `belongsTo`.
 
-## Step 4: OWL — infer a richer product classification
+## Step 3: OWL — infer a richer product classification
 
 OWL can express logical definitions beyond a simple class hierarchy. This
 example defines a refrigerated product using two conditions:
@@ -281,7 +230,7 @@ python ontology-rag/example.py --refrigerated
 This flag queries inferred `RefrigeratedProduct` membership. That membership is
 not explicitly written on yogurt or milk in `inventory.ttl`.
 
-## Step 5: SHACL — validate required fields and values
+## Step 4: SHACL — validate required fields and values
 
 SHACL checks records against **shapes**, which describe requirements for
 selected resources. Open [shapes.ttl](shapes.ttl) and find `InventoryShape`.
@@ -324,7 +273,7 @@ For example, each position needs exactly one `StorageArea` through `storedIn`.
 The quantity fields have an additional business constraint: **reserved + held
 must not exceed on-hand stock**. This requires a SHACL SPARQL constraint that
 compares multiple properties. The shape does not calculate availability; the
-retrieval query does that in Step 6.
+retrieval query does that in Step 5.
 
 `validate_inventory()` checks the source data with pySHACL, using the supplied
 ontology and shapes. The ontology's subclass declarations let dairy products
@@ -334,11 +283,12 @@ On failure, the CLI exits with status 2 and reports the resource and violated
 constraint. It stops before reasoning, retrieval, or generation. A passing
 report means the records meet these shapes; it does not verify physical counts.
 
-**Try it:** In `inventory.ttl`, change only `GreekYogurtDisplayStock`'s reserved
-quantity from `5` to `12`, then rerun the yogurt command from Step 1. The record
-is rejected because `12 + 3 > 14`. Restore the value to `5` before continuing.
+**Try it after Step 8:** In `inventory.ttl`, change only
+`GreekYogurtDisplayStock`'s reserved quantity from `5` to `12`, then rerun the
+yogurt command from Step 8. The record is rejected because `12 + 3 > 14`.
+Restore the value to `5` before continuing.
 
-## Step 6: SPARQL — retrieve connected evidence
+## Step 5: SPARQL — retrieve connected evidence
 
 **SPARQL** queries RDF graphs. Open [inventory.rq](inventory.rq) to see the
 query executed by `query_inventory()`.
@@ -409,7 +359,7 @@ turns each row into a passage with its inventory source ID, such as
 Python-calculated total referencing the contributing positions. Products and
 units stay separate.
 
-## Step 7: Combine inferred classes with an expiry window
+## Step 6: Combine inferred classes with an expiry window
 
 Now ask a more specific question:
 
@@ -444,9 +394,9 @@ Already-expired timestamps are excluded. `--days 0` matches only the starting
 midnight, and `--mode inventory` applies no expiry filter. OWL supplies the
 classification; Python and SPARQL handle the date logic.
 
-## Step 8: Generate a cited answer (optional)
+## Step 7: Generate a cited answer (optional)
 
-So far, all processing has been local. Add `--generate` to send the generated
+The retrieval pipeline runs locally. Adding `--generate` sends the generated
 question and retrieved evidence to OpenAI. The script uses the Responses API
 and its configured default model is `gpt-4.1-mini`; `--model` selects another.
 
@@ -484,6 +434,61 @@ them. The model does not translate arbitrary questions into SPARQL, select a
 query, validate records, or infer classes. Invalid data or empty retrieval
 results skip generation. API usage is billed to your account.
 
+## Step 8: Run your first inventory query
+
+Use **Python 3.10 or newer**. Run all shell commands in this guide from the
+repository root.
+
+Create a virtual environment if you do not already have one:
+
+```sh
+python -m venv .venv
+```
+
+Activate it in PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Or on macOS/Linux:
+
+```sh
+source .venv/bin/activate
+```
+
+Install the dependencies and run a query:
+
+```sh
+python -m pip install -r ontology-rag/requirements.txt
+python ontology-rag/example.py --product "Greek yogurt"
+```
+
+The program reports successful validation and reasoning, then prints **two
+inventory positions** and their evidence. The quantities below are in cups:
+
+| Source ID | Storage area | On hand | Reserved | On hold | Available |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `GreekYogurtDisplayStock` | Dairy display case | 14 | 5 | 3 | 6 cups |
+| `GreekYogurtBackroomStock` | Backroom walk-in cooler | 10 | 3 | 3 | 4 cups |
+
+Both positions refer to organic Greek yogurt. The product belongs to the
+Refrigerated dairy category and is supplied by Meadowbrook Creamery. The two
+positions have **10 available cups** in total.
+
+The calculation is:
+
+```text
+available = on hand - reserved - on hold
+display:   14 - 5 - 3 = 6 cups
+backroom:  10 - 3 - 3 = 4 cups
+total:      6 + 4     = 10 cups
+```
+
+Reserved and held units are separate, non-overlapping subsets of on-hand stock.
+SPARQL calculates availability for each position; Python adds the selected
+positions per product. A language model is not needed for either calculation.
+
 ## Explore the implementation
 
 | File | What to study or change |
@@ -500,7 +505,7 @@ the sources before reasoning. Then follow `query_inventory()`,
 
 ## Practice and verify your understanding
 
-Try these exercises after restoring any edits from Step 5:
+Try these exercises after completing Step 8 and restoring any edits from Step 4:
 
 1. **Predict a filter result.** Query yogurt with supplier `Harvest Pantry`.
    Expect no matches: that supplier supplies chickpeas in this data, so both
@@ -509,7 +514,7 @@ Try these exercises after restoring any edits from Step 5:
    `Chickpeas`' `requiresRefrigeration` value from `false` to `true`. Rerun
    `--refrigerated`: the result now includes the chickpea position, even though
    its category is still Canned goods. Restore the flag to `false` afterward.
-3. **Test an expiry boundary.** Run the Step 7 command with `--days 2`.
+3. **Test an expiry boundary.** Run the Step 6 command with `--days 2`.
    Expect only the two yogurt positions: the milk expiry is after the new cutoff.
 
 Check the unchanged sample with the existing local test suite:
