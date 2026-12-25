@@ -25,31 +25,63 @@ evidence before it answers. This application queries the graph, turns matching
 facts into evidence, and optionally supplies that evidence to a language model.
 It uses structured graph queries rather than text embeddings or similarity search.
 
-## Understand the technologies through the inventory example
+## Understand the inventory model
+
+A **product** is a catalog item, such as `GreekYogurt`. An **inventory position**
+is stock for one product and batch in one **storage area** within the store.
+For example, `GreekYogurtBackroomStock` connects the yogurt product to
+`BackroomWalkInCooler` and records its quantities and expiry.
+
+The same yogurt batch, `Batch101`, has two positions: display and backroom.
+Each position has its own quantities. The batch code and expiry are recorded
+on both positions; the batch code is a literal value, not a separate graph
+resource in this example.
+
+```mermaid
+flowchart LR
+    Inventory[Inventory position] -->|isInventoryOf| Product
+    Inventory -->|storedIn| StorageArea[Storage area]
+    Product -->|belongsTo| Category
+    Product -->|suppliedBy| Supplier
+```
+
+The product carries its category, supplier, and unit (`cups` for yogurt). The
+inventory position carries its storage area, batch code, on-hand quantity,
+reserved quantity, held quantity, and expiry timestamp.
+
+## What each technology contributes
 
 Each technology answers a different question about the same inventory:
 
 | Technology | Purpose | Simple inventory example |
 | --- | --- | --- |
-| **RDF — Resource Description Framework** | Represents facts as **subject → predicate → object** triples. | `GreekYogurt → type → DairyProduct` and `GreekYogurtBackroomStock → quantity → 10`. |
-| **RDFS — RDF Schema** | Defines basic vocabulary, including classes, properties, and class hierarchies. | `DairyProduct` is a subclass of `Product`. Therefore, Greek yogurt is also a `Product`. |
-| **OWL — Web Ontology Language** | Expresses richer relationships and logical class definitions so a reasoner can infer facts. | A `Product` with `requiresRefrigeration true` is inferred to be a `RefrigeratedProduct`. |
-| **SHACL — Shapes Constraint Language** | Validates whether records meet explicit requirements. | Every inventory position needs exactly one nonnegative integer `quantity`. A missing value or `"ten"` fails validation. |
-| **SPARQL** | Retrieves and joins graph facts, including inferred facts. | Find refrigerated stock, its supplier and storage area, then calculate available units. |
-
-For yogurt, **RDF records the facts**, **RDFS establishes product membership**,
-**OWL infers refrigeration membership**, and **SHACL checks record quality**.
-SPARQL then selects the evidence used to answer the question.
+| **RDF (Resource Description Framework)** | Records facts as **subject → predicate → object** triples. | `GreekYogurtBackroomStock → quantity → 10` records 10 units on hand. |
+| **RDFS (RDF Schema)** | Defines vocabulary and class hierarchies. | `DairyProduct` is a subclass of `Product`, so yogurt is also a product. |
+| **OWL (Web Ontology Language)** | Defines richer logical relationships and classifications. | A `Product` with `requiresRefrigeration true` is classified as a `RefrigeratedProduct`. |
+| **SHACL (Shapes Constraint Language)** | Checks required fields, types, counts, and values. | Inventory needs exactly one nonnegative integer `quantity`; a missing value or `"ten"` fails. |
+| **SPARQL** | Queries connected facts and calculates values. | Find yogurt stock, its supplier and storage area, and available units. |
 
 RDF is the underlying data model. RDFS and OWL describe the domain using RDF;
 SHACL shapes are also written in RDF. The `.ttl` files use Turtle syntax to
 write these statements. They have different roles even though their syntax looks
 similar.
 
-The steps below introduce RDF, RDFS, OWL, and SHACL in that learning order.
-The **running application validates before it infers**: it loads the local
-files, checks the records with SHACL, applies RDFS/OWL reasoning, retrieves with
-SPARQL, and optionally generates an answer.
+## How the application runs
+
+The application validates source records before adding inferred facts:
+
+```mermaid
+flowchart LR
+    Load[Load local files] --> Validate[SHACL validation]
+    Validate --> Infer[RDFS and OWL inference]
+    Infer --> Retrieve[SPARQL retrieval]
+    Retrieve --> Evidence[Cited evidence and totals]
+    Evidence --> Generate[Optional answer generation]
+```
+
+The learning steps below explain RDF, RDFS, OWL, and SHACL separately. That
+teaching order differs from the execution order shown above. Without
+`--generate`, the script stops after printing the retrieved evidence and totals.
 
 ## Step 1: Run your first inventory query
 
@@ -82,16 +114,16 @@ python ontology-rag/example.py --product "Greek yogurt"
 ```
 
 The program reports successful validation and reasoning, then prints **two
-inventory positions** and their evidence. Look for these values:
+inventory positions** and their evidence. The quantities below are in cups:
 
 | Source ID | Storage area | On hand | Reserved | On hold | Available |
 | --- | --- | ---: | ---: | ---: | ---: |
 | `GreekYogurtDisplayStock` | Dairy display case | 14 | 5 | 3 | 6 cups |
 | `GreekYogurtBackroomStock` | Backroom walk-in cooler | 10 | 3 | 3 | 4 cups |
 
-Both positions contain organic Greek yogurt, belong to the Refrigerated dairy
-category, and connect to Meadowbrook Creamery as supplier. Their combined
-availability is **10 cups**.
+Both positions refer to organic Greek yogurt. The product belongs to the
+Refrigerated dairy category and is supplied by Meadowbrook Creamery. The two
+positions have **10 available cups** in total.
 
 The calculation is:
 
@@ -108,47 +140,9 @@ positions per product. A language model is not needed for either calculation.
 
 ## Step 2: RDF — record the inventory facts
 
-A **product** is a catalog item. An **inventory position** is stock for one
-product and batch in one **storage area**: a place within the store where stock
-is displayed or stored, such as a display case, backroom cooler, or grocery aisle.
-Batch101 has two positions because the same yogurt batch is stored on display
-and in the backroom. Batch code and expiry are recorded on each position.
-
-Inventory IDs describe the product and stock position, such as
-`GreekYogurtBackroomStock`. Storage-area IDs describe the area, such as
-`BackroomWalkInCooler`. The batch code remains a separate field, so both yogurt
-positions can refer to `Batch101` without making the batch and position the same
-resource.
-
-The ontology defines four core relationships:
-
-```mermaid
-flowchart LR
-    Inventory[Inventory position] -->|ex:isInventoryOf| Product
-    Inventory -->|ex:storedIn| StorageArea
-    Product -->|ex:belongsTo| Category
-    Product -->|ex:suppliedBy| Supplier
-```
-
-For the backroom yogurt, these links connect `GreekYogurtBackroomStock` to
-`GreekYogurt` and `BackroomWalkInCooler`, then connect the product to
-`RefrigeratedDairy` and `MeadowbrookCreamery`. The identifiers let a query join
-all those records.
-
-**RDF (Resource Description Framework)** represents a fact as a triple:
-**subject, predicate, object**. This line in [inventory.ttl](inventory.ttl)
-says that the backroom position is stored in the cooler:
-
-```turtle
-ex:GreekYogurtBackroomStock ex:storedIn ex:BackroomWalkInCooler .
-```
-
-Here, `GreekYogurtBackroomStock` is the subject, `storedIn` is the relationship
-(predicate), and `BackroomWalkInCooler` is the object.
-
-Read the product and its backroom stock together. This excerpt uses the same
-facts as [inventory.ttl](inventory.ttl); the product's remaining fields are
-omitted here to focus on the relationships:
+RDF represents each fact as a **subject, predicate, object** triple. Read the
+product and its backroom stock together in this excerpt from
+[inventory.ttl](inventory.ttl). The product's remaining fields are omitted:
 
 ```turtle
 @prefix ex:   <https://example.org/inventory#> .
@@ -157,6 +151,7 @@ omitted here to focus on the relationships:
 
 # RDF: facts about the catalog product
 ex:GreekYogurt a ex:DairyProduct ;
+    ex:unit "cups" ;
     ex:requiresRefrigeration true ;
     ex:suppliedBy ex:MeadowbrookCreamery .
 
@@ -172,27 +167,26 @@ ex:GreekYogurtBackroomStock a ex:Inventory ;
     ex:expiresAt "2026-12-21T00:00:00Z"^^xsd:dateTime .
 ```
 
-Read the syntax as follows:
+For the triple `ex:GreekYogurtBackroomStock ex:quantity 10`:
 
-| Syntax | Meaning in this record |
-| --- | --- |
-| `ex:` | Prefix for `https://example.org/inventory#`; these IDs do not require network requests |
-| `a` | Shorthand for `rdf:type`: this resource is an instance of `Inventory` |
-| `;` | Continue describing the same subject with another predicate and object |
-| `rdfs:label` | Human-readable name |
-| `ex:BackroomWalkInCooler` | Identifier of another resource |
-| `10` or `"Batch101"` | Literal values, rather than links to other resources |
-| `^^xsd:dateTime` | Datatype declaring that the quoted value is a timestamp |
+- **Subject:** `GreekYogurtBackroomStock`, the inventory position.
+- **Predicate:** `quantity`, the on-hand quantity property.
+- **Object:** `10`, an integer literal.
 
-The smaller snippets use prefixes declared in the source Turtle files. Later
-steps also use `owl:` for `http://www.w3.org/2002/07/owl#` and `sh:` for
-`http://www.w3.org/ns/shacl#`.
-`ex:Inventory` is a **class**; `ex:GreekYogurtBackroomStock` is one **instance**.
-`ex:GreekYogurt` identifies the same product in both yogurt positions, regardless
-of its display name or aliases.
+This records **10 cups on hand**, using the product's `unit "cups"`. With 3
+reserved and 3 held, **4 cups are available**. The RDF fact stores the on-hand
+count; the application calculates availability later.
 
-At this point, you have recorded facts. The next two steps explain how a
-reasoner adds facts that follow from the ontology.
+In Turtle, `a` means `rdf:type`, and `;` continues describing the same subject.
+`Inventory` is a class; `GreekYogurtBackroomStock` is an instance of it.
+`storedIn` links to another resource, while `quantity` links to a literal value.
+`rdfs:label` supplies a display name, and `^^xsd:dateTime` gives the expiry
+literal its timestamp datatype.
+
+`ex:` expands to the inventory namespace declared above; these identifiers do
+not require network requests. Later snippets also use `owl:` for
+`http://www.w3.org/2002/07/owl#` and `sh:` for `http://www.w3.org/ns/shacl#`.
+Their prefixes are declared in the source files.
 
 ## Step 3: RDFS — define vocabulary and inheritance
 
@@ -262,14 +256,9 @@ the refrigeration flag, and `owl:hasValue true` specifies its required value.
 `owl:equivalentClass` makes this a class definition: matching the conditions
 implies membership, and membership implies the conditions.
 
-| Explicit facts and rules | Inferred result |
-| --- | --- |
-| Yogurt is a `DairyProduct`; `DairyProduct` is a subclass of `Product` | Yogurt is a `Product` |
-| Yogurt is a `Product` and has `requiresRefrigeration true` | Yogurt is a `RefrigeratedProduct` |
-
 Milk meets the same conditions. The classification depends on the refrigeration
-flag and product membership; belonging to the dairy category alone is not the
-rule.
+flag and product membership. The dairy category label does not determine this
+classification.
 
 For yogurt, the reasoner adds:
 
@@ -278,17 +267,9 @@ For yogurt, the reasoner adds:
 ex:GreekYogurt a ex:RefrigeratedProduct .
 ```
 
-`build_knowledge_graph()` combines the ontology and validated data, then uses
-the OWL-RL library to add inferred triples to the in-memory graph:
-
-```python
-graph = ontology + data
-graph.bind("ex", EX)
-DeductiveClosure(RDFS_OWLRL_Semantics, rdfs_closure=True).expand(graph)
-```
-
-This uses RDFS and **OWL 2 RL**, a rule-based profile of OWL. It does not run a
-complete OWL DL reasoner. The source files remain unchanged.
+`build_knowledge_graph()` applies RDFS and **OWL 2 RL**, a rule-based profile of
+OWL, using the OWL-RL library. It adds inferred triples to the in-memory graph
+and leaves the source files unchanged.
 
 **Checkpoint:** Run the following command. You should get three positions:
 the two yogurt positions and the milk display position.
@@ -299,11 +280,6 @@ python ontology-rag/example.py --refrigerated
 
 This flag queries inferred `RefrigeratedProduct` membership. That membership is
 not explicitly written on yogurt or milk in `inventory.ttl`.
-
-RDFS/OWL describe logical implications under an open-world view: a missing fact
-is not automatically false. Reasoning determines what follows from the supplied
-facts and definitions. The next step checks whether records satisfy the
-application's explicit requirements.
 
 ## Step 5: SHACL — validate required fields and values
 
@@ -325,16 +301,9 @@ ex:InventoryShape a sh:NodeShape ;
     ] .
 ```
 
-Read the shape one constraint at a time:
-
-| Constraint | Meaning |
-| --- | --- |
-| `sh:targetClass ex:Inventory` | Select inventory instances for validation |
-| `sh:path ex:quantity` | Check their quantity values |
-| `sh:datatype xsd:integer` | Require integer values, such as `10` |
-| `sh:minCount 1` | Require at least one value |
-| `sh:maxCount 1` | Allow no more than one value |
-| `sh:minInclusive 0` | Reject negative quantities |
+`sh:targetClass` selects inventory instances, and `sh:path` selects their quantity
+property. `sh:datatype` requires an integer. Together, `sh:minCount 1` and
+`sh:maxCount 1` require exactly one value; `sh:minInclusive 0` rejects negatives.
 
 For `GreekYogurtBackroomStock`, the quantity `10` passes this constraint:
 
@@ -349,26 +318,21 @@ For `GreekYogurtBackroomStock`, the quantity `10` passes this constraint:
 
 The full shapes also require product SKU, unit, refrigeration flag, category,
 supplier, inventory product, storage area, batch code, and UTC expiry timestamp.
-Relationships must point to appropriately typed resources with string labels.
-Each inventory position needs exactly one `StorageArea` through `storedIn`.
-An IRI is the kind of identifier used for resources such as
-`ex:BackroomWalkInCooler`.
+Relationships must reference appropriately typed resources with string labels.
+For example, each position needs exactly one `StorageArea` through `storedIn`.
 
 The quantity fields have an additional business constraint: **reserved + held
 must not exceed on-hand stock**. This requires a SHACL SPARQL constraint that
 compares multiple properties. The shape does not calculate availability; the
 retrieval query does that in Step 6.
 
-In [example.py](example.py), `validate_inventory()` passes the data, ontology,
-and shapes to pySHACL with `inference="none"`. Validation happens **before**
-RDFS/OWL rules are materialized. The supplied subclass hierarchy lets dairy
-products satisfy product constraints, while validation can still catch missing
-types before domain/range inference supplies them.
+`validate_inventory()` checks the source data with pySHACL, using the supplied
+ontology and shapes. The ontology's subclass declarations let dairy products
+satisfy product constraints without first materializing RDFS/OWL rules.
 
-If validation fails, the CLI exits with status 2 and prints a report identifying
-the resource and violated constraint. Reasoning, retrieval, and generation do
-not proceed. A passing report means the data meets these shapes; it does not
-verify that the fictional counts match physical stock.
+On failure, the CLI exits with status 2 and reports the resource and violated
+constraint. It stops before reasoning, retrieval, or generation. A passing
+report means the records meet these shapes; it does not verify physical counts.
 
 **Try it:** In `inventory.ttl`, change only `GreekYogurtDisplayStock`'s reserved
 quantity from `5` to `12`, then rerun the yogurt command from Step 1. The record
@@ -383,6 +347,9 @@ This simplified excerpt shows the main joins and calculation; the source file
 contains the prefixes, additional fields, and filters:
 
 ```sparql
+PREFIX ex: <https://example.org/inventory#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+
 SELECT ?inventory ?productLabel ?supplierLabel ?storageAreaLabel ?available
 WHERE {
     ?inventory a ex:Inventory ;
@@ -431,16 +398,10 @@ Try other filters independently:
 ### How a name becomes a query filter
 
 `resolve_entity()` matches an exact label, alias (`skos:altLabel`), SKU, or local
-resource ID, ignoring case. For example, `Greek yogurt`, `Greek yoghurt`,
-`WFM-DEMO-YOG-001`, and `GreekYogurt` resolve to `ex:GreekYogurt`. This is not
-fuzzy matching: unknown or ambiguous names produce an error.
-
-The program passes that RDF identifier through RDFLib's `initBindings`, rather
-than inserting input into query text:
-
-```python
-graph.query(query, initBindings=bindings)
-```
+resource ID, ignoring case. For example, `Greek yogurt` and
+`WFM-DEMO-YOG-001` both resolve to `ex:GreekYogurt`. Unknown or ambiguous names
+produce an error. The program passes resolved RDF terms to the fixed query
+through RDFLib's `initBindings`; it does not insert input into query text.
 
 The query returns structured rows, without relevance scores. `format_evidence()`
 turns each row into a passage with its inventory source ID, such as
@@ -523,32 +484,7 @@ them. The model does not translate arbitrary questions into SPARQL, select a
 query, validate records, or infer classes. Invalid data or empty retrieval
 results skip generation. API usage is billed to your account.
 
-## Trace the application from source files to answer
-
-The conceptual learning order above separates each technology's role. The
-application executes them in this order:
-
-```mermaid
-flowchart LR
-    Load[Load data, ontology, and shapes] --> Validate[SHACL validation]
-    Validate --> Infer[RDFS and OWL inference]
-    Infer --> Retrieve[SPARQL retrieval]
-    Retrieve --> Evidence[Prepare cited evidence and totals]
-    Evidence --> Generate[Optional answer generation]
-```
-
-Use this map to follow the complete flow in [example.py](example.py):
-
-| Order | Function | What to look for |
-| --- | --- | --- |
-| 1 | `load_graphs()` | Three separate graphs: data, ontology, and shapes |
-| 2 | `validate_inventory()` | SHACL checks before reasoning |
-| 3 | `build_knowledge_graph()` | Combines data and ontology; materializes inferred triples |
-| 4 | `resolve_entity()` / `query_inventory()` | Resolves filters and executes parameterized SPARQL |
-| 5 | `format_evidence()` | Cited inventory passages and per-product totals |
-| 6 | `generate_answer()` | Optional answer using only retrieved evidence |
-
-The files separate these responsibilities:
+## Explore the implementation
 
 | File | What to study or change |
 | --- | --- |
@@ -558,13 +494,17 @@ The files separate these responsibilities:
 | [inventory.rq](inventory.rq) | SPARQL joins, filters, and available-quantity calculation |
 | [example.py](example.py) | Loading, validation, reasoning, retrieval, totals, and optional generation |
 
+In `example.py`, start with `build_knowledge_graph()`, which loads and validates
+the sources before reasoning. Then follow `query_inventory()`,
+`format_evidence()`, and, when requested, `generate_answer()`.
+
 ## Practice and verify your understanding
 
 Try these exercises after restoring any edits from Step 5:
 
 1. **Predict a filter result.** Query yogurt with supplier `Harvest Pantry`.
-   Expect no matches: that supplier belongs to chickpeas, so the two filters
-   cannot both match. Even with `--generate`, an empty result makes no API call.
+   Expect no matches: that supplier supplies chickpeas in this data, so both
+   filters cannot match the same product. An empty result skips generation.
 2. **Observe an ontology inference.** In `inventory.ttl`, change only
    `Chickpeas`' `requiresRefrigeration` value from `false` to `true`. Rerun
    `--refrigerated`: the result now includes the chickpea position, even though
@@ -594,7 +534,11 @@ API client. The tests make no API calls.
 
 This is a static, read-only teaching snapshot. Its shapes require one category
 and supplier per product; these are sample application constraints. They do not
-check consistency of repeated batch expiry values across positions. Reasoning
-does not prove arbitrary ontology consistency, and generated answers still need
-review. Totals cover selected positions only, and the program does not connect
-to live stock systems or place replenishment orders.
+check consistency of repeated batch expiry values across positions. Totals cover
+selected positions only. The program does not connect to live stock systems or
+place replenishment orders.
+
+RDFS/OWL use open-world semantics: a missing fact is not automatically false.
+SHACL checks the explicit requirements defined for this application. The OWL 2
+RL reasoner here does not perform complete OWL DL consistency checking, and
+generated answers and citations still need review.
